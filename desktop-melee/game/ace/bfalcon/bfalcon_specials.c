@@ -2,7 +2,7 @@
 /* Ported from Melee Unlocked (sourceport/game/ace/bfalcon/bfalcon_specials.c, commit
  * 6bd5b51516051761228e386d79a7589cb346fd0a), Copyright (C) 2026 Hero88go and the Melee Unlocked
  * contributors, GPL-3.0-or-later. Adaptations: NOTES.md (this folder). */
-/* ACE's B. Falcon: the state callbacks that are his own. Every other callback of his state table
+/* ACE's Blood Falcon: the state callbacks that are his own. Every other callback of his state table
  * is Captain Falcon's retail function (bfalcon.c). */
 #include "bfalcon.h"
 

@@ -1,8 +1,8 @@
 # Desktop Melee's UI, screen by screen
 
-This page describes the macOS app as it ships, so a Windows or Linux port can
-offer the same thing. For each screen it lists every control, its range and
-default, the setting it saves and the C call it makes. The calls are in
+This guide describes the macOS controls, defaults and settings.
+[Section 14](#14-the-ui-on-windows-and-linux) covers Windows and Linux.
+The C calls are in
 [`desktop-melee/ui/bridge/desktop_melee_bridge.h`](../../desktop-melee/ui/bridge/desktop_melee_bridge.h)
 and [`desktop_melee_game.h`](../../desktop-melee/src/desktop_melee_game.h),
 which the bridge includes. The macOS sources are in
@@ -26,7 +26,7 @@ Contents:
 11. [The loading window](#11-the-loading-window)
 12. [Pause and hide](#12-pause-and-hide)
 13. [Every setting](#13-every-setting)
-14. [Proposal: the UI on Windows and Linux](#14-proposal-the-ui-on-windows-and-linux)
+14. [The UI on Windows and Linux](#14-the-ui-on-windows-and-linux)
 
 ---
 
@@ -85,7 +85,7 @@ reads it through the bridge:
 
 `desktop_melee_platform_ui_assets_ready()` says when they are ready.
 
-These are Nintendo's. A port must load them the same way, at runtime, and
+A port must load these disc assets the same way, at runtime, and
 **must never put them in the repository**: no screenshots of the UI with game
 art in them, no extracted icons, no copies of the font. That is why this guide
 has no images. (A screenshot or clip attached to a pull request or issue, to
@@ -150,7 +150,7 @@ next match."
 
 - On macOS, **Stage → Dock** puts the fight on the real Dock. Choose
   **Dock Stage** if your Dock is hidden or on the side. It draws Final
-  Destination in the Dock's shape at the bottom, with stocks and percents
+  Destination at the bottom, centered and sized to the Dock, with stocks and percents
   on its face unless hidden.
 - For a floating stage, choose **Battlefield**, **Final Destination**,
   **Dream Land**, **Yoshi's Story**, **Fountain of Dreams** or **Pokémon
@@ -528,52 +528,18 @@ through the setters above. Until it does, the game uses the defaults in
 
 ## 14. The UI on Windows and Linux
 
-> **Built for Linux; Windows can reuse it.** The tray, the settings window
-> and the settings file run on Linux (issue #12). Still missing on both: the
-> welcome window, "How to play", the Pause and hide hotkey, and hiding the
-> window.
+Windows and Linux share a tray menu, welcome window, settings window
+and Pause and hide shortcut (Ctrl+Alt+M by default).
 
-The macOS UI is SwiftUI and won't run elsewhere. The other systems' UI is
-built from pieces the build already has, so it is one C/C++ codebase for
-Windows and Linux:
+**Tray menu.** [`tray_sdl.c`](../../desktop-melee/src/tray_sdl.c) draws
+a floor and two fighters in the player colours. The menu offers "Start or
+restart match", "Pause and hide", "Settings...", "How to play" and "Quit
+Desktop Melee". Without a tray, settings open at startup.
 
-**The menu: SDL3's tray icon.** `SDL_CreateTray(icon, tooltip)`, in the SDL
-the build already vendors, gives a notification-area icon on Windows and an
-AppIndicator / StatusNotifierItem icon on Linux, with a menu built from
-`SDL_InsertTrayEntryAt`. The menu holds what you need without opening
-anything:
-
-- Start match / Restart match
-- Pause and hide (showing the shortcut)
-- Settings...
-- How to play
-- Quit
-
-The tray icon can't draw the disc's emblem before the disc is in, so it starts
-with an icon drawn for the project (not Melee's emblem) and may switch to
-the decoded emblem afterwards, as the macOS app does. GNOME shows tray icons
-only with the AppIndicator extension; on GNOME without it, Settings has to be
-reachable some other way, such as a desktop entry or launching the game a
-second time.
-
-**Built for Linux:** [`tray_sdl.c`](../../desktop-melee/src/tray_sdl.c). The
-icon is drawn in code: a floor and two fighters in the player colours. The
-menu is "Start or restart match" (the game doesn't call the UI back, so the
-label can't switch; `desktop_melee_request_match()` does both), "Pause and
-hide", "Settings..." and "Quit Desktop Melee"; "How to play" waits for the
-welcome window. Without a tray, the settings window opens at startup instead.
-
-**The settings window: RmlUi.** melee-pc's launcher is already RmlUi
-(HTML/CSS-like documents, drawn by aurora's RmlUi backend in
-`extern/aurora/lib/rmlui/`), so it's in the build and
-can draw with Melee's font and portraits once they are decoded. A settings
-window with the five tabs, in the same order and with the same controls,
-ranges and defaults as sections 4 to 8, and the welcome window's steps 1 to
-3 and 5 in the same window.
-
-**Built for Linux:** [`settings_window.cpp`](../../desktop-melee/src/settings_window.cpp)
+**Settings window.** Both ports use RmlUi in
+[`settings_window.cpp`](../../desktop-melee/src/settings_window.cpp)
 with [`settings.rml`](../../desktop-melee/resources/settings.rml), all five
-tabs. How the two open questions were answered:
+tabs.
 
 - **A second window.** aurora gained one
   ([`rmlui_window.cpp`](../../extern/aurora/lib/rmlui_window.cpp),
@@ -588,10 +554,9 @@ tabs. How the two open questions were answered:
   aurora's texture providers (`dmicon://`, `dmportrait://`), requested only
   once the roster has loaded.
 
-Where it differs from the macOS app: Stocks and percents offers Bottom and
-Hidden only (no island); each button-map entry cycles through its targets on
-click instead of opening a menu; sliders save shortly after they stop
-moving.
+Linux offers Bottom and Hidden for stocks and percents. Windows also
+offers the taskbar. Clicking a button mapping cycles through its targets.
+Sliders save shortly after they stop moving.
 
 A native toolkit per system (Win32 or WinUI, GTK or Qt) is the alternative:
 it fits each desktop better, at the cost of two UIs to maintain.
@@ -610,12 +575,12 @@ display.hud = bottom
 match.pauseKey = ctrl+alt+M
 ```
 
-**Built for Linux:** [`settings_file.h`](../../desktop-melee/src/settings_file.h)
-reads and writes this file. As on macOS, the UI side owns the values:
+[`settings_file.h`](../../desktop-melee/src/settings_file.h)
+declares the settings file API. As on macOS, the UI side owns the values:
 `platform_linux.c`'s `ui_install` calls `desktop_melee_settings_load()`,
 which reads the file and pushes each value in through the same setters the
 macOS UI calls, so `desktop_melee.c` and macOS are unchanged. The settings
-window will change `desktop_melee_settings()`, call the setter and
+window updates the settings, calls the setter and saves the file with
 `desktop_melee_settings_save()`. A missing key keeps its default, a value out
 of range is clamped, and unknown keys are logged and ignored.
 `match.pauseKey` is a portable string such as `ctrl+alt+M`, and

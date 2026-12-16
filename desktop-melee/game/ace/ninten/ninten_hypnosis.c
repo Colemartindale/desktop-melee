@@ -154,7 +154,6 @@ static void ftNt_PKFreeze_SetScale(Item_GObj* gobj, float s) {
     HSD_JObjSetMtxDirtySub(jobj);
 }
 
-
 /* +0x3E8 */
 static bool ftNt_PKFreeze_State1_Anim(Item_GObj* gobj) {
     ftNt_PKFreeze_Vars(GET_ITEM(gobj))->burst_frames++;

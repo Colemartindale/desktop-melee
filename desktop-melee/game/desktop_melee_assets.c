@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* MexSelectChr adapted on 2026-12-16 from Melee Unlocked's melee-native.patch.
+ * Copyright (C) 2026 Hero88go and the Melee Unlocked contributors, GPL-3.0-or-later. */
 /* Finds textures inside the game's own archives for the menu bar app (built
  * with the game code, so the disc structures read correctly). Each texture
  * is handed to desktop_melee_asset_found() as a GcTexture pointing into game memory. */

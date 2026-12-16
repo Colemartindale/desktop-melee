@@ -28,7 +28,7 @@ notice.
 | `sonic/` | `sourceport/game/akaneia/sonic/` | Sonic; its own `NOTES.md` |
 | `dedede/` | `sourceport/game/akaneia/dedede/` | King Dedede; its own `NOTES.md` |
 | `tails/` | `sourceport/game/akaneia/tails/` | Tails; its own `NOTES.md` |
-| `../ace/bfalcon/` | `sourceport/game/ace/bfalcon/` | ACE's Black Falcon, the first ACE fighter; its own `NOTES.md` |
+| `../ace/bfalcon/` | `sourceport/game/ace/bfalcon/` | ACE's Blood Falcon, the first ACE fighter; its own `NOTES.md` |
 | `../ace/blastoise/` | `sourceport/game/ace/blastoise/` | ACE's Blastoise, the first ACE fighter with articles; its own `NOTES.md` |
 | `../ace/chunli/` | `sourceport/game/ace/chunli/` | ACE's Chun-Li, a Zelda clone with a Kirby copy ability; its own `NOTES.md` |
 | `../ace/daisy/` | `sourceport/game/ace/daisy/` | ACE's Daisy, a Peach clone that hands two articles to Peach's retail item kinds, the first trail block (GetTrailData); its own `NOTES.md` |
@@ -167,7 +167,7 @@ article kinds (of 192). What changed for it:
   the row points into PlCo.dat's data block, which `Fighter_LoadCommonData` now passes on, and
   gives an empty list otherwise. Every row of the 1.02 and Akaneia discs points into PlCo.dat
   (measured from both files), so their reads are unchanged.
-- **First ACE fighter.** Black Falcon (`desktop-melee/game/ace/bfalcon/`, kind 52) proved the
+- **First ACE fighter.** Blood Falcon (`desktop-melee/game/ace/bfalcon/`, kind 52) proved the
   ACE creation path with no change to a shared file: `game/ace/<fighter>/` is picked up by the
   build's glob and its descriptor by the registry, his kind follows from his internal id 45, his
   effect file 43 and the enlarged retail `captain.ssm` load from MxDt, and the slots he leaves

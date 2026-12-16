@@ -1,10 +1,8 @@
 # Porting Desktop Melee to Windows and Linux
 
-Desktop Melee runs on macOS only today. melee-pc, the port underneath it,
-already runs on Windows and Linux, so the game itself builds and plays there.
-What's missing is the desktop layer: the see-through, click-through window,
-the floor on the taskbar, the hotkey and the settings UI. This page is for
-whoever takes on that work. Windows is issue #11 and Linux is issue #12.
+Upstream Desktop Melee includes Windows and Linux overlays. This fork's
+new controls are in the macOS app, and the fork has only been tested on
+macOS. This guide covers the upstream ports and remaining platform work.
 
 Read [how-it-works.md](how-it-works.md) first, sections 8 to 10 especially,
 for what the macOS version does and why. [ui-guide.md](ui-guide.md) describes
@@ -13,7 +11,7 @@ the settings UI a port has to match.
 Contents:
 
 1. [Where things stand](#1-where-things-stand)
-2. [Building and running a skeleton](#2-building-and-running-a-skeleton)
+2. [Building and running](#2-building-and-running)
 3. [The platform interface](#3-the-platform-interface)
 4. [Windows](#4-windows)
 5. [Linux on X11](#5-linux-on-x11)
@@ -66,10 +64,7 @@ section 14); the welcome window; and Pause and hide on Ctrl+Alt+M (Windows:
 grab, section 5). The disc must pass the same check as on macOS: a clean
 Melee USA 1.02 image.
 
-Each function in the skeletons has a TODO naming the system APIs a port would
-use. The rest of this page goes through them.
-
-## 2. Building and running a skeleton
+## 2. Building and running
 
 The setup is melee-pc's: see `.github/workflows/checks.yml` for the exact
 packages and commands CI uses, and
@@ -414,8 +409,8 @@ second connection and poll it each frame.
 
 ## 6. Linux on Wayland
 
-Wayland gives clients much less control on purpose. What works depends on
-the compositor:
+The current overlay uses XWayland. This section describes a proposed native
+Wayland overlay and how it would depend on the compositor.
 
 | | KDE Plasma | wlroots (Sway, Hyprland, ...) | GNOME |
 |---|---|---|---|
@@ -460,26 +455,18 @@ opens the desktop's own dialog (`ConfigureShortcuts`).
 **Focus**: a Wayland client can't take focus by itself. `xdg-activation-v1`
 needs a token, which the portal's `Activated` signal can provide.
 
-**GNOME** has no layer-shell and no plan for one, so there's no overlay
-there. A normal window (what the skeleton does today) is the honest
-fallback. A GNOME Shell extension could do it, but would be a separate
-project.
+The native Wayland proposal above requires layer-shell. The current
+Linux overlay uses X11 through XWayland where available, with a normal
+window as a fallback.
 
 ## 7. The settings UI
 
 [ui-guide.md](ui-guide.md) describes every screen of the macOS app, with each
 control's range, default, setting and C call, and separates what any port
 must do from what is Mac styling. Section 14 there describes the approach
-built for Linux, which Windows can reuse: an SDL tray icon for the menu
-(`tray_sdl.c`), an RmlUi settings window in aurora's second window
-(`settings_window.cpp`), and `settings.cfg` instead of UserDefaults
-(`settings_file.c`). On Windows, `ui_install` would call
-`desktop_melee_settings_load()` and `desktop_melee_tray_install()` as
-`platform_linux.c` does.
-
-A port can land its window work first and the UI later. Until a UI exists,
-`ui_install` can at least register the Pause and hide hotkey, which makes the
-overlay usable.
+shared by Linux and Windows. Both use an SDL tray icon (`tray_sdl.c`),
+an RmlUi settings window (`settings_window.cpp`) and a settings file
+(`settings_file.c`).
 
 ## 8. What else a port touches
 
@@ -492,11 +479,9 @@ overlay usable.
   (`/Applications/Desktop Melee.app`, `defaults`, `pgrep`). Only
   `disc_check_test.sh` and `check_style.sh` are portable today. Ports will
   need their own runners; keep them in `desktop-melee/tests/`.
-- **Packaging.** `desktop-melee/package.sh` builds the macOS `.app`. melee-pc's
-  `tools/package_windows.sh` and `tools/package_linux.sh` show how melee-pc
-  packages (a zip; an AppImage); Desktop Melee's packages would add
-  `DESKTOP_MELEE_OVERLAY=1` (a launcher script, a shortcut, or a check for the
-  executable's name) and its own name and icon.
+- **Packaging.** `desktop-melee/package.sh` builds the macOS `.app`. The upstream
+  Windows and Linux packaging scripts are `desktop-melee/package_windows.sh`
+  and `desktop-melee/package_linux.sh`. Keep fork builds private.
 - **Logs.** macOS writes `~/Library/Logs/Desktop Melee.log` when started
   without a terminal. Windows has no console for a GUI app; use a log file in
   `SDL_GetPrefPath`.
@@ -506,7 +491,7 @@ overlay usable.
 
 ## 9. Suggested order
 
-Each step is a pull request that works on its own:
+For a new port, tackle one step at a time.
 
 1. **Click-through, transparent overlay.** `configure` keeps `overlayWindow`,
    `overlay_setup` makes the window click-through, and `window_covers_screen`
@@ -519,8 +504,8 @@ Each step is a pull request that works on its own:
    `ui_focus_game`.
 4. **The disc and loading.** `ui_choose_disc` with a file dialog and a
    remembered disc; `ui_loading_begin` / `_end`.
-5. **The settings UI.** Built for Linux (ui-guide.md section 14); still to
-   come: the welcome window and "How to play".
+5. **The settings UI.** See the shared Windows and Linux implementation,
+   including the welcome window and "How to play" (ui-guide.md section 14).
 
 ## 10. Ground rules
 
@@ -537,4 +522,4 @@ more here:
   `DESKTOP_MELEE_DUMP` output, no portraits, icons or fonts from the disc, and
   no screenshots that show them. A clip or screenshot of your port running is
   welcome in the pull request itself: attach it there.
-- **Melee USA 1.02 only.** The disc check is the same on every system.
+- **Base disc.** Keep the clean USA 1.02 check separate from the optional mod disc check.

@@ -1,30 +1,32 @@
-# Akaneia and ACE fighters: master process
+# Akaneia and ACE fighters: port and test notes
 
-Desktop Melee gets the fighters Akaneia and ACE add (Wolf, Diddy Kong, Knuckles and the rest) as
-native C, ported from Melee Unlocked's Source Port. No PowerPC is run or translated. This page is
-the one process every fighter goes through, and the tracker of where each one stands.
+The build registers 32 native fighter definitions. Akaneia 1.0.1 supplies
+seven fighters. ACE 2.0.1 supplies those seven and 25 more, including Wolf
+(SSBU), who shares Wolf's source folder. The [tracker](#tracker) records
+past tests and known gaps. A completed row does not imply console parity.
 
 ## Source of truth
 
-- **Code:** [hero88go/melee-unlocked](https://github.com/hero88go/melee-unlocked) (GPL-3.0),
+- **Code:** [Melee Unlocked](https://github.com/Hero88go/melee-unlocked) (GPL-3.0-or-later),
   pinned at `6bd5b51516051761228e386d79a7589cb346fd0a` (2026-12-11). Fighter C lives in
   `sourceport/game/akaneia/<fighter>/` and `sourceport/game/ace/<fighter>/`; the registry in
   `sourceport/game/akaneia/mu_ak_fighters.c`; the m-ex data layer in
   `sourceport/game/shim/mu_mex*.c`; decomp hooks in `sourceport/patches/melee-native.patch`.
   Their `akaneia/INTEGRATION.md` and `akaneia/CREATION_LAYER_PLAN.md` are required reading.
 - **Assets:** the player's own Akaneia (or ACE) disc, built from their own Melee 1.02 ISO with the
-  mod's official patch. Nothing from either disc enters this repository (AGENTS.md rule 1).
+  mod's official patch. The game reads art and sound at runtime. The port also includes
+  [disc-derived tables and reconstructed logic](../../licenses/LICENSE.md#melee-unlocked).
 - Moving the pin is its own change: diff the fighter folders, the registry and the patch hunks
   between the old and new commit, and re-run every gate for every ported fighter.
 
 ## Phase 0: foundation (once, before any fighter)
 
 Each step lands with its gate passing. Vanilla Melee must behave exactly as before after every
-step: added kinds are only reachable in the mod view, on a mod disc.
+step: added kinds are only available with a verified mod disc.
 
 | # | Step | Comes from | Gate |
 |---|---|---|---|
-| F1 | Disc: a second, optional "mod disc" setting next to the verified 1.02 disc. It is verified the same strict way, against the published hash of each supported mod release (Akaneia 1.0.1 first). The 1.02 check is untouched, so nothing is loosened | `shim/mu_content.c`, `mu_disc_layout.c` | vanilla disc boots as before; an Akaneia 1.0.1 disc verifies and is logged; any other modified disc is still refused |
+| F1 | Disc: a second, optional "mod disc" setting next to the verified 1.02 disc. It is verified the same strict way, against the size and SHA-1 in `disc_check.cpp`. The 1.02 check is untouched, so nothing is loosened | `shim/mu_content.c`, `mu_disc_layout.c` | vanilla disc boots as before; an Akaneia 1.0.1 disc verifies and is logged; any other modified disc is still refused |
 | F2 | Kind tables widened (`FT_KIND_TABLE_MAX`, `MU_FT_KIND_CAP`); retail entries unchanged | patch: `ft/forward.h`, `ft/ftdata.c` | build; vanilla match unchanged |
 | F3 | m-ex data layer: read MxDt, map external/internal ids, costumes, PlCo copies | `shim/mu_mex.c`, `mu_mex_data.h` | log lists every MxDt fighter with its file |
 | F4 | Registry + dispatch hooks (the 46 ftFunction slots, float/double jump/tether/landing/smash hooks) | `akaneia/mu_ak_fighters.c`, `mu_ak_fighter.h`, patch hunks in `ft/` | log: `[ak] <name> (<file>): no native code in this build, locked` per fighter |
@@ -33,18 +35,18 @@ step: added kinds are only reachable in the mod view, on a mod disc.
 | F7 | Safety inventory: save/record writes skipped, CPU tables, item kinds, 1P modes refused | `CREATION_LAYER_PLAN.md` safety list | each row has its caller list and a check |
 | F8 | Desktop Melee UI: menu bar character picker lists added fighters from the disc | `desktop-melee/ui/` | picker shows only fighters that are ported and on the disc |
 
-Rules for hooks: every edit in `src/` or `extern/` is a few lines calling into
-`desktop-melee/game/akaneia/`, carries a comment starting `desktop-melee`, and its file is listed
-in `licenses/LICENSE.md`. Fighter code and services go in `desktop-melee/game/akaneia/` (and
-`desktop-melee/game/ace/`), with Melee Unlocked's copyright and GPL notice kept.
+Keep hooks small where possible, mark them `desktop-melee` and list the
+files in `licenses/LICENSE.md`. Some changes, including the sound bank
+handling in `src/melee/lb/lbaudio_ax.c`, go beyond simple calls.
+Keep fighter code and services in `desktop-melee/game/akaneia/` and
+`desktop-melee/game/ace/`. Preserve upstream notices.
 
 ## Per-fighter process (one at a time)
 
-1. **Import.** Copy the fighter's folder unchanged from the pinned commit. Record the source path
-   and commit in the fighter's `NOTES.md`.
-2. **Adapt.** Fix only what differs between Melee Unlocked's decomp and ours: renamed symbols,
-   header paths, struct field names. Every change is listed in `NOTES.md` under "Adaptations",
-   with the reason. No behavior changes.
+1. **Import.** Record the source path and pinned commit. Some fighters share
+   routines across folders.
+2. **Adapt.** Document integration changes, fixes and known differences from
+   console behavior in the fighter's `NOTES.md`.
 3. **Build.** `desktop-melee/build.sh` with no new warnings in the fighter's files, and
    `desktop-melee/tests/check_style.sh`.
 4. **Register.** The descriptor is picked up; boot log shows `[ak] <name> (<file>): kind NN, ready`.
@@ -54,8 +56,7 @@ in `licenses/LICENSE.md`. Fighter code and services go in `desktop-melee/game/ak
    - articles (projectiles, items) spawn, hit, get reflected and shielded, despawn
    - own model, every costume, effects and sounds (voice, SFX)
    - KO, respawn, results screen (name, portrait, victory theme)
-   - Kirby inhaling the fighter wears its hat and uses its copied neutral special (the fighter's
-     `<name>_kirby.c`)
+   - Kirby’s inhale and any supported copy ability
    - quitting to the menu and back to vanilla Melee works
 6. **Vanilla check.** A vanilla-disc match still behaves as before (same fighters, no log lines
    from the registry).
@@ -84,7 +85,8 @@ Akaneia disc: built, 1.0.1, SHA-1 66eaca53bb33824118345378b32cb56516d0308f. ACE 
 5a2784093388af4c394e5400c13631f17414d53a, SHA-256 34e3c3db4eceb4a4adbdfb904b88ec4a0b5717b5b732de465b9faf48d6a74f4e
 (matches Melee Unlocked's catalog), 1692377632 bytes. A supported mod disc since 2026-12-12.
 
-Phase 0 on ACE 2.0.1 (2026-12-12; no ACE fighter ported, details in `PORT_NOTES.md`):
+Early ACE 2.0.1 checks on 2026-12-12, at several points during the port.
+The counts below describe those builds. The fighter rows that follow cover all 25 additions.
 
 | Step | State | Evidence |
 |---|---|---|
@@ -93,7 +95,7 @@ Phase 0 on ACE 2.0.1 (2026-12-12; no ACE fighter ported, details in `PORT_NOTES.
 | F3 m-ex data layer | done | `[mex] MxDt.dat 1.1: 66 internal fighters, 66 external, 57 effect files, 100 sound banks` and all 66 fighters with their files |
 | F4 Registry and hooks | done | 25 `[ak] <name> (<file>): no native code in this build, locked` lines (the 24 ACE fighters and Wolf SSBU, whose descriptor is left out until its own step); Akaneia's 7 log `kind 34` to `40, ready` on ACE too |
 | F5 Runtime services | done, no change | 100 sound banks (cap 128), 44 added rows; retail banks ACE enlarges are sized from the disc (`luigi.ssm` 612160 sample bytes against 372992, `mario`, `captain`, `zs`); 57 effect files (cap 64); 101 article kinds (cap 192); builds with no ACE fighter |
-| F6 Creation layer | done for vanilla fighters and the ported ones | 1v1 (Link vs CPU Mario) and four CPUs (Link, Mario, Fox, DK) on ACE, 5400 frames each, `MELEE_EXIT_AFTER_FRAMES: reached frame 5400`, exit 0; the ported ACE fighters through the development ports (their rows below); the overlay match from the menu bar's pick path with Black Falcon (costume 4) against a CPU Chun-Li (costume 1), 2026-12-12 |
+| F6 Creation layer | done for vanilla fighters and the ported ones | 1v1 (Link vs CPU Mario) and four CPUs (Link, Mario, Fox, DK) on ACE, 5400 frames each, `MELEE_EXIT_AFTER_FRAMES: reached frame 5400`, exit 0; the ported ACE fighters through the development ports (their rows below); the overlay match from the menu bar's pick path with Blood Falcon (costume 4) against a CPU Chun-Li (costume 1), 2026-12-12 |
 | F8 Menu bar picker | done | the Players tab lists 11 after Melee's 25 (Daisy, Diddy Kong, Wolf, King Dedede, Charizard, Blastoise, Lucas, B. Falcon, Sonic, Tails, Chun-Li, the disc's grid order), with the disc's icons, portraits and names; Daisy's 9 costumes fit the card; the 20 locked ACE fighters and Wolf (SSBU) are left out; `MnSlChr.usd` (ACE's is 3.3 MB) loads in the idle scene with no heap message (2026-12-12) |
 | F7 Safety inventory | done for what ACE changes | PlCo.dat's CPU tables have 32 rows on both discs; ACE's internal ids 39 and up read the edge guard table (x1C) on into the x20 floats, so a row that does not point into PlCo.dat now reads as an empty list (`MU_AK_CPU_LIST`), unchanged on the 1.02 and Akaneia discs; item kinds come from each disc's MxDt (Akaneia's 7 sit one higher on ACE: Wolf 254 to 257 against 253 to 256); not exercised until an ACE fighter is created |
 
@@ -109,13 +111,13 @@ Akaneia (7):
 | King Dedede | PlDe.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests: 4 specials (inhale ground and air, eat, carry walk, turn and jump, spit in the star, break-out at the hold time; Gordo forward, up, down and air; Super Dedede Jump ground and air with the landing stars; Jet Hammer uncharged, full charge with self-damage, air), four midair jumps, jab, dash attack, smashes, grab, pummel, 4 throws, aerials, taunt, KO and respawn, 7 costumes, Kirby copy (inhale, eat and spit Dedede), Dedede inhaling Kirby, results win and loss, level 9 CPU 5400 frames twice; not reached: Jet Hammer walk and jump, Up B turn, tilts; not seen: a Gordo hit back, an item inhaled (dedede/NOTES.md) | 2026-12-12 |
 | Tails | PlTs.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests: 4 specials (energy shot ground, hitting, and air, tail spin ground, hitting, and air, flight with flaps down to the tired fall, spin dash charge, roll hitting, roll jump off an edge, air charge), jab, dash attack, smashes, aerials, taunt, one midair jump, dash grab, pummel, 4 throws, KO and respawn, 7 costumes, Kirby copy (energy shot ground and air), results win (also against Sonic) and loss, level 9 CPU 5400 frames twice (his MexCPU steering); not reached: spin dash levels 1 and 2, tilts; not seen: air dive, wall bonk, shot reflected (tails/NOTES.md) | 2026-12-12 |
 
-ACE (25 on 2.0.1's MxDt, m-ex internal 35 to 59; upstream marks several "never run"). Melee
+ACE additions (25 on 2.0.1’s MxDt, m-ex internal 35 to 59; upstream marks several "never run"). Melee
 Unlocked's playable Giga Bowser (`PlGkp.dat`, internal 58 on ACE 2.0.0) is not in 2.0.1's MxDt
 (the file is still on the disc); internal 58 and 59 are Liu Kang and Sub-Zero:
 
 | Fighter | File | Upstream state | Imported | Builds | Plays | Done |
 |---|---|---|---|---|---|---|
-| Black Falcon | PlBF.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests on ACE 2.0.1: 4 specials (punch plain, its three charge states hitting, the kept charge and its release in the air, ground and air; Raptor Boost ground and air hitting; Falcon Dive ground with catch and throw, air; Falcon Kick ground hitting into his rebound, air), jab, smashes, aerials, taunt, one midair jump, grab, pummel, 4 throws, KO and respawn, 6 costumes plus out of range, Kirby swallowing him and getting Captain Falcon's hat and punch (the disc gives him no copy ability; ours copies the fighter he is built on, the console gives a bare inhale), results win and loss, level 9 CPU 5400 frames three times, and once without his CPU spoof exercising the CPU row guard; not reached: aerial Raptor Boost ledge grab, dash attack, tilts (ace/bfalcon/NOTES.md) | 2026-12-12 |
+| Blood Falcon | PlBF.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests on ACE 2.0.1: 4 specials (punch plain, its three charge states hitting, the kept charge and its release in the air, ground and air; Raptor Boost ground and air hitting; Falcon Dive ground with catch and throw, air; Falcon Kick ground hitting into his rebound, air), jab, smashes, aerials, taunt, one midair jump, grab, pummel, 4 throws, KO and respawn, 6 costumes plus out of range, Kirby swallowing him and getting Captain Falcon's hat and punch (the disc gives him no copy ability; ours copies the fighter he is built on, the console gives a bare inhale), results win and loss, level 9 CPU 5400 frames three times, and once without his CPU spoof exercising the CPU row guard; not reached: aerial Raptor Boost ledge grab, dash attack, tilts (ace/bfalcon/NOTES.md) | 2026-12-12 |
 | Blastoise | PlBl.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests on ACE 2.0.1: 4 specials (Hydro Pump ground and air hitting, item kind 342; side B dash ground hitting and air; up B shell spin ground hitting and KO, air steered; Bubble ground and air, held for repeats, hitting, item kind 343), Hydro Pump shielded and reflected back into him, jab, smashes, aerials, taunt, one midair jump, grab, pummel, 4 throws, KO and respawn, 6 costumes plus out of range, Kirby swallowing him and getting Bowser's hat and fire breath (no copy ability on the disc; ours copies the fighter he is built on, the console gives a bare inhale), results win and loss, level 9 CPU 5400 frames twice; not reached: dash attack, tilts, Bubble reflected or shielded, article clank (ace/blastoise/NOTES.md) | 2026-12-12 |
 | Chun-Li | PlCn.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests on ACE 2.0.1: 4 specials (shot ground and air hitting, item kind 346; B + A shot, item kind 347; side B kick ground hitting and air; up B ground and air; down B ground and air hop), the onframe cancels from a landed jab 1 (into all four specials) and from neutral, up and down air (into the air specials), jab, smashes, aerials, taunt, one midair jump, grab, pummel, 4 throws, KO and respawn, 6 costumes plus out of range, Kirby copy (hat, shot item kind 345, hitting her), results win and loss, level 9 CPU 5400 frames twice; Sheik and Zelda-into-Sheik next to her keep their needles (her load no longer hands them her articles); not reached: tilts, so the light down tilt and its chains, dash attack (ace/chunli/NOTES.md) | 2026-12-12 |
 | Daisy | PlDa.dat | ready | 2026-12-12 | 2026-12-12 | scripted play tests on ACE 2.0.1: 4 specials (Toad counter ground and air, hit by a level 9 CPU into the spores, item kinds 291 and 292; side B ground and air, its explosion hitting and KOing Mario; up B ground and air with the parasol; down B pull, item kind 289, thrown with A, with down B and with air down B), the float, jab, dash attack, smashes (the three forward smash items), aerials, taunt, one midair jump, grab, pummel, 4 throws, KO and respawn, 9 costumes plus out of range, Kirby copy (hat, Toad ground and air), results win and loss, level 9 CPU 5400 frames twice; Peach next to her in both load orders (her articles 0 and 2 on Peach's retail kinds, word for word Peach's) and Peach on the 1.02 and Akaneia discs play the same; not reached: tilts, float aerials, Kirby's counter hit (ace/daisy/NOTES.md) | 2026-12-12 |

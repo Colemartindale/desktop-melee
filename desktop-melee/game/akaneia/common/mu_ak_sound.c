@@ -37,7 +37,7 @@ int mu_ak_sound_loaded(int bank);            /* lb/lbaudio_ax.c */
 Fighter* mu_ak_effect_owner(HSD_GObj* gobj); /* mu_ak_effects.c */
 
 /* The sound bank of an added character kind, -1 when it has none. Mostly a bank the disc adds
- * (past 55); a fighter built on a retail one may name that fighter's retail bank (ACE: B. Falcon
+ * (past 55); a fighter built on a retail one may name that fighter's retail bank (ACE: Blood Falcon
  * 6, Metal Mario 18, Giga Bowser 12). 55 is the game's "no bank". */
 int mu_ak_sound_bank(int ckind) {
     int ext, bank;

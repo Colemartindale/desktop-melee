@@ -10,29 +10,36 @@ play.
 ## About this fork
 
 This is a fork of [Mwrnk's Desktop Melee](https://github.com/Mwrnk/desktop-melee).
-It was built with a lot of help from AI coding agents. It's been tested only
+On 2026-12-16 this fork modified Desktop Melee and adapted fighter code
+from Melee Unlocked. See the [change and license notices](licenses/LICENSE.md).
+The fork was built with help from AI coding agents. It's been tested only
 on macOS and hasn't been compared side by side with a console.
 
 - **Match → Stage** adds six stages just for fun. Battlefield, Final
   Destination, Dream Land, Yoshi's Story, Fountain of Dreams and Pokémon
   Stadium float over your desktop without their backgrounds.
-- **Dock Stage** draws Final Destination in the shape of your Dock at the
-  bottom of the screen. Try it if your Dock is hidden or on the side.
-- **Match → Training → Flash on L-cancel** makes your fighter flash white
-  on a successful L-cancel so you can practice the timing.
+- **Dock Stage** centers a visible Final Destination at the bottom of the
+  screen, sized to the Dock. Try it if your Dock is hidden or on the side.
+- **Match → Training → Flash on L-cancel** makes a human player's fighter
+  flash white on a successful L-cancel. It's on by default.
 - **Blast zones** sit just past the screen edges, giving you room to recover.
 - **32 mod fighters** across Akaneia 1.0.1 and ACE 2.0.1 run as native C.
-  Most of the code came from [Melee Unlocked](https://github.com/Hero88go/melee-unlocked).
+  Most of the fighter code came from [Melee Unlocked](https://github.com/Hero88go/melee-unlocked).
 - **Players** has player cards styled after Melee's character select screen.
 
 **Source only.** There's no app download for this fork. [Build it yourself](#build-and-run)
-with `desktop-melee/build.sh` and `desktop-melee/package.sh`. Don't share the built app.
+with `desktop-melee/package.sh`. Don't share the built app.
 
 **Bring your own discs.** You need an unmodified Melee USA 1.02 disc image.
-For the extra fighters, choose one mod disc at a time in **Match → Mod disc**,
-then quit and reopen the app. ACE has all 32; Akaneia has seven of them. Only the exact releases above pass the size
-and SHA-1 checks. The game reads the fighters' art and sound from that disc.
-No game data is included.
+For extra fighters on macOS, choose a supported mod image in **Match → Mod disc** and restart
+the app. ACE has all 32 extra fighters. Akaneia has seven of them.
+The app checks the image size and SHA-1 and caches a successful check by
+path, size and modification time. Without a saved choice, it tries the first
+image in `~/Library/Application Support/Desktop Melee/mod-discs/`, preferring
+filenames starting with ACE. Select **Off** and restart to play plain Melee.
+
+This repository contains no models, textures, sounds or disc images.
+Some [number tables](licenses/LICENSE.md#melee-unlocked) come from the mods' fighter files.
 
 This independent fan project is unaffiliated with the projects and teams
 credited below, Nintendo and HAL Laboratory.
@@ -69,7 +76,7 @@ into Melee's world, the menu bar app and the project layout.
 ## Original project downloads
 
 These instructions are for **upstream Desktop Melee 0.1.3**. The downloads
-exclude this fork's changes. Each [release](https://github.com/Mwrnk/desktop-melee/releases) has:
+exclude this fork's changes. See the [upstream releases](https://github.com/Mwrnk/desktop-melee/releases) for these files.
 
 - `Desktop-Melee-<version>-macOS-arm64.zip`: a Mac with Apple silicon and
   **macOS 27 or later**.
@@ -79,7 +86,7 @@ exclude this fork's changes. Each [release](https://github.com/Mwrnk/desktop-mel
 - `Desktop-Melee-<version>-windows-x86_64.zip`: a 64-bit PC with Windows 10
   or 11. See [On Windows](#on-windows).
 
-None contains game data; you still need your own disc (see
+You still need your own disc (see
 [Requirements](#requirements)).
 
 ### On macOS
@@ -152,7 +159,7 @@ been tested on macOS.
   [porting.md section 2](docs/desktop-melee/porting.md).
 - Or a 64-bit PC with Windows 10 or 11. Tested on Windows 11 only. Building
   on Windows (MSYS2) is in [porting.md section 2](docs/desktop-melee/porting.md).
-- Xcode (for Swift, `actool` and the macOS SDK) and these
+- On macOS, Xcode (for Swift, `actool` and the macOS SDK) and these
   [Homebrew](https://brew.sh) packages:
   `brew install gcc cmake ninja sdl3 zstd libpng freetype`. GCC is required:
   the game code uses a GCC-only feature (see
@@ -165,17 +172,19 @@ been tested on macOS.
 
 ## Build and run
 
-From the root of this fork on macOS, run both scripts. Packaging replaces
+On macOS, clone this fork and run the packaging script. It replaces
 any existing `/Applications/Desktop Melee.app`.
 
 ```sh
-desktop-melee/build.sh
+git clone https://github.com/Colemartindale/desktop-melee.git
+cd desktop-melee
 desktop-melee/package.sh
 ```
 
 `desktop-melee/package.sh` builds everything, makes `Desktop Melee.app`, signs it and
 installs it in `/Applications` (set `DESKTOP_MELEE_INSTALL=0` to keep it in
-`build/macos`). The first build downloads dependencies and takes a while.
+`build/macos`). For a build without packaging, run `desktop-melee/build.sh`.
+The first build downloads dependencies and takes a while.
 
 Open **Desktop Melee** from `/Applications`. On first launch the welcome
 window asks for your disc, checks it, has you press a button on each
@@ -231,39 +240,53 @@ This is not legal advice.
   nor melee-pc can grant a license to it. This is the same position as
   doldecomp and melee-pc.
 - **Port code and Desktop Melee (`src/pc/`, `desktop-melee/`, tools, build files) are
-  GPL-3.0-or-later.** This does not cover the repository as a whole. Third-party parts keep their own licenses (MIT, zlib,
+  GPL-3.0-or-later.** Third-party parts keep their own licenses (MIT, zlib,
   BSD, OFL).
-- No game assets are in this repository. Game assets come from your discs.
+- No game assets are in this repository. Everything is read from your disc
+  at runtime.
 - "Super Smash Bros." and "Melee" are trademarks of Nintendo.
 
 The details are in [licenses/LICENSE.md](licenses/LICENSE.md).
 
+**Fork note.** Some number tables come from the mods' fighter files.
+The GPL covers Melee Unlocked's own code. The repository as a whole
+is not distributable under the GPL.
+
 ## Credits
 
 - [Desktop Melee](https://github.com/Mwrnk/desktop-melee) by Mwrnk, the original desktop overlay.
-- The Akaneia and ACE teams, who made the extra fighters.
 - [Melee Unlocked](https://github.com/Hero88go/melee-unlocked) and its
   contributors, for the native fighter code used here (GPL-3.0-or-later).
+
+Thanks to Team Akaneia, Team ACE, TDX Team, Team Beyond Melee, GayLordErika,
+Rusher, ToadAwsom, Chri2, PigsSSBM, Team Knuckles and everyone in the
+[fighter credits](docs/desktop-melee/credits.md).
+
+If you made one of these fighters and want your credit changed or the fighter
+removed, let us know and we'll do it.
+
+Neither mod team has endorsed this fork. Please get each mod from its team's
+official page for [Akaneia](https://github.com/akaneia/akaneia-build) or
+[ACE](https://github.com/Chri222k/ACE-BUILD-PUBLIC-).
 
 Desktop Melee stands on the work of:
 
 - [doldecomp/melee](https://github.com/doldecomp/melee): the decompilation
   of Melee.
 - [melee-pc](https://github.com/999sian/melee-pc): the native PC port that
-  Desktop Melee is a fork of. Its README is kept as [MELEE-PC.md](MELEE-PC.md).
+  Desktop Melee builds on. Its README is kept as [MELEE-PC.md](MELEE-PC.md).
 - [aurora](https://github.com/encounter/aurora): the GameCube SDK
   compatibility layer on WebGPU and SDL3.
 - [Dawn](https://dawn.googlesource.com/dawn), [SDL3](https://libsdl.org),
   [nod](https://github.com/encounter/nod) and
   [RmlUi](https://github.com/mikke89/RmlUi).
 
-## Original project status and roadmap
+## Original project status
 
 The notes below describe upstream Desktop Melee 0.1.3. This fork already
 includes the extra stages listed above.
 
-Works: two-player VS matches (human or CPU) on the Dock, every character and
-costume, the menu bar app, the welcome window, the notch island and
+Upstream supports two-player VS matches (human or CPU) on the Dock, the original roster, the menu bar app, the welcome window, the notch island and
 Pause and hide.
 
 ### Known issues
@@ -279,13 +302,7 @@ Pause and hide.
   match resumes.
 - **The Pause and hide shortcut** can fire while the welcome window is open.
 
-They are tracked in the [issues](https://github.com/Mwrnk/desktop-melee/issues).
+See the [upstream issues](https://github.com/Mwrnk/desktop-melee/issues).
 
-### Roadmap
-
-- Window tops as platforms you can drop through.
-- More than two players.
-- Other stages.
-
-Bug reports and pull requests are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md) for the scope and how to test.
+The [contributing guide](CONTRIBUTING.md) describes upstream testing. Its
+macOS-only scope and disc policy predate the ports and this fork's optional mod disc.

@@ -1,3 +1,4 @@
+/* desktop-melee: enlarged the effect table declaration for mod fighters (2026-12-16). */
 #ifndef MELEE_EF_EFASYNC_H
 #define MELEE_EF_EFASYNC_H
 

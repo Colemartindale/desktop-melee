@@ -50,7 +50,7 @@ flowchart TB
 
     disc -->|read at runtime| game
     game -->|"GX, PAD, DVD, OS calls"| port
-    desktop_melee -. small hooks .-> game
+    desktop_melee -. game integration .-> game
     desktop_melee --> port
     port --> mac
     desktop_melee --> mac
@@ -58,10 +58,10 @@ flowchart TB
 
 | Layer | Where | Who wrote it | What it does |
 |---|---|---|---|
-| 1. Disc | your own `.iso` | Nintendo / HAL | All the game's data: fighters, stages, sounds, text. Never stored in this repo. |
+| 1. Disc | your own disc images | Nintendo / HAL and, optionally, mod contributors | Models, textures, animations and sounds. |
 | 2. Game code | `src/melee/`, `src/sysdolphin/` | [doldecomp/melee](https://github.com/doldecomp/melee), adapted by melee-pc | Melee's logic: physics, hitboxes, fighters, menus, rules. |
 | 3. Platform | `src/pc/`, `extern/aurora/` | [melee-pc](https://github.com/999sian/melee-pc), [aurora](https://github.com/encounter/aurora) | Replaces the GameCube's graphics chip, disc drive, controllers and OS with PC equivalents. |
-| 4. Desktop Melee | `desktop-melee/` (+ marked hooks) | this project | Turns a full-screen game into a desktop overlay with a menu bar app. |
+| 4. Desktop Melee | `desktop-melee/` and integration hooks | Desktop Melee and Melee Unlocked contributors | Turns a full-screen game into a desktop overlay with a menu bar app. |
 
 The port runs Melee's decompiled game logic. This fork also adds native
 fighter code, stage choices and practice feedback. It hasn't been compared
@@ -105,9 +105,9 @@ flowchart LR
 4. GCC compiles it into a normal Mac program. There is no emulator: your Mac's
    CPU runs Melee's logic directly.
 
-**What stays on the disc:** the decompilation is only the *code*. Every model,
-texture, animation, sound and stage still comes from your own disc image at
-runtime. That is why you need one.
+The game reads models, textures, animations and sounds from your discs.
+Some [fighter state tables](../../licenses/LICENSE.md#melee-unlocked)
+are compiled into the game.
 
 ---
 
@@ -118,7 +118,8 @@ runtime. That is why you need one.
   ([section 14](#14-the-disc-check-and-the-welcome-window)).
 - **Optional mod disc:** After the base disc check, the game can read its
   files from one verified Akaneia 1.0.1 or ACE 2.0.1 image. The build
-  registers 32 native fighter definitions. The picker only offers added
+  registers 32 native fighter definitions, seven shared across both discs
+  and 25 more for ACE. The picker only offers added
   fighters available on the active disc. See [the tracker](akaneia-fighters.md).
 - **Read through nod:** aurora opens the image with
   [nod](https://github.com/encounter/nod), so `.iso`, `.ciso` and `.rvz` all
@@ -410,7 +411,8 @@ platform, so the renderer also hides individual meshes.
 
 **Dock Stage** draws Final Destination at the bottom for players with a
 hidden or side Dock. macOS measures or estimates the Dock's length and
-thickness. The floor is centered, at most 95% of the screen width, with
+thickness. If the length is unavailable, the floor spans 60% of the screen.
+The floor is centered, at most 95% of the screen width, with
 its top one Dock thickness plus 6 points above the bottom. The visible
 model stretches with the collision. Visible stocks and percents sit on
 the stage's face.
@@ -740,24 +742,23 @@ flowchart LR
   points the linker at the Swift runtime explicitly.
 - `desktop-melee/package.sh` builds through melee-pc's `tools/package_macos.sh`, swaps
   in `desktop-melee/macos/Info.plist`, compiles the app icon with `actool` (a beige Mac
-  in Light Mode, an indigo one in Dark Mode), copies the font, signs, and
-  installs.
+  in Light Mode, an indigo one in Dark Mode), copies the cached font if present,
+  signs and installs. It runs the build itself.
 - **Signing:** with an "Apple Development" certificate in your keychain the
   signature stays the same between builds, so the Accessibility permission
   survives rebuilds. Ad-hoc signing works too, but macOS asks again after
   every build.
 - **Release builds:** `DESKTOP_MELEE_RELEASE=1 desktop-melee/package.sh` makes
-  an upstream release build: no font from your disc, a check that fails
-  if any game file is inside, the license texts in `Contents/Resources/licenses`,
-  ad-hoc signing (it isn't notarized, so players use "Open Anyway" once), no
-  install, and a zip in `dist/`. It opens on the macOS it was built on and
-  later. Keep builds of this fork private.
+  a zip of the current checkout in `dist/` without installing it. It skips
+  the cached font, checks for specific game filenames and extensions,
+  includes `licenses/COPYING` and `licenses/LICENSE.md`, and signs ad hoc.
+  Keep builds of this fork private.
 
 ---
 
 ## 18. Testing and debugging
 
-`desktop-melee/tests/run_all.sh` runs every test (about 9 minutes). **The tests take
+`desktop-melee/tests/run_all.sh` runs five macOS tests (about 9 minutes). **The tests take
 over your screen** (they launch the real overlay and play matches), and some
 add and remove keys in the `desktop-melee` defaults suite; back it up first.
 
@@ -782,12 +783,9 @@ Useful log lines: `desktop-melee: screen`, `desktop-melee: Dock ... (exact|estim
 
 ## Where Desktop Melee touches melee-pc
 
-Everything outside `desktop-melee/` that Desktop Melee changed is tagged `desktop-melee` in
-a comment, usually inside `#ifdef TARGET_PC`. The full list, required by the
-GPL for modified files, is in
-[licenses/LICENSE.md](../../licenses/LICENSE.md#desktop-melee); the table in
-[section 6](#6-layer-4-desktop-melee) covers the main overlay hooks. To see them
-all:
+[The license notes](../../licenses/LICENSE.md#desktop-melee) list changed
+melee-pc files. [Section 6](#6-layer-4-desktop-melee) covers the main
+overlay hooks. To find tagged changes, run
 
 ```sh
 git grep -n 'desktop-melee' -- src extern
@@ -809,14 +807,15 @@ desktop-melee/
 │   ├── desktop_melee.c               camera, floor, blastzones, island math, controls
 │   ├── platform.h                    what each system implements (porting.md)
 │   ├── overlay_mac.m                 macOS: window, click-through, Dock/notch, island window
-│   ├── platform_windows.c            Windows skeleton: a normal window
-│   ├── platform_linux.c              Linux skeleton (plain SDL): a normal window
+│   ├── platform_windows.c            Windows overlay and taskbar integration
+│   ├── platform_linux.c              Linux overlay and SDL fallback
 │   ├── assets.c, gctex.c             texture decoding for the menu bar
-│   └── disc_check.cpp                USA 1.02 check (background thread)
+│   └── disc_check.cpp                base and optional mod disc checks
 ├── game/
 │   ├── gmdesktopmelee.c              GM_DESKTOP_MELEE: idle scene + VS match
 │   ├── desktop_melee_assets.c        finds icons/portraits/sounds in archives
-│   └── akaneia/                      Akaneia's added fighters (akaneia-fighters.md, PORT_NOTES.md)
+│   ├── akaneia/                      shared services, Akaneia fighters and Wolf (SSBU)
+│   └── ace/                          remaining ACE fighters
 ├── ui/                               SwiftUI menu bar app (one file per tab)
 │   ├── Settings.swift                the desktop-melee defaults suite
 │   └── bridge/                       DesktopMeleeBridge: the C API Swift calls

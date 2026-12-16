@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Black Falcon (ACE)
+# Blood Falcon (ACE)
 
-ACE 2.0.1's Black Falcon (`PlBF.dat`, m-ex `ftDataBloodF`, internal 45, external 44), native C.
+ACE 2.0.1's Blood Falcon (`PlBF.dat`, m-ex `ftDataBloodF`, internal 45, external 44), native C.
 The first ACE fighter ported. Process: `docs/desktop-melee/akaneia-fighters.md`.
 
 ## Source

@@ -1,5 +1,7 @@
 # desktop-melee additions, included from the root CMakeLists.txt after the melee
-# target. Our code lives in desktop-melee/; upstream files only get small hooks.
+# target. Fighter registry generation adapted on 2026-12-16 from Melee Unlocked,
+# sourceport/game/CMakeLists.txt (GPL-3.0-or-later, see licenses/LICENSE.md).
+# Copyright (C) 2026 Hero88go and the Melee Unlocked contributors.
 target_sources(melee PRIVATE desktop-melee/src/desktop_melee.c desktop-melee/src/assets.c
         desktop-melee/src/gctex.c desktop-melee/src/disc_check.cpp)
 

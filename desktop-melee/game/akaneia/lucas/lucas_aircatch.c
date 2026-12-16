@@ -2,6 +2,8 @@
 /* Ported from Melee Unlocked (sourceport/game/akaneia/lucas/lucas_aircatch.c, commit
  * 6bd5b51516051761228e386d79a7589cb346fd0a), Copyright (C) 2026 Hero88go and the Melee Unlocked
  * contributors, GPL-3.0-or-later. Adaptations: NOTES.md (this folder). */
+/* NOTES.upstream.md identifies ftLc_EnterStopWall as adapted from the decompilation's
+ * ftCo_8009EE30. See licenses/LICENSE.md, section 1. */
 /* Akaneia's Lucas: Rope Snake. The zair / tether (AirCatch, AirCatchHit) is a small verlet rope
  * simulation driving the snake article's joints: masses built along the snake's bones, springs
  * between them, stage collision per mass, and a ledge search at the tip. Also the grab's wall

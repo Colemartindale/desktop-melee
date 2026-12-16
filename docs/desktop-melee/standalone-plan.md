@@ -1,8 +1,8 @@
 # Making Desktop Melee standalone: what to remove from melee-pc
 
-Status: **proposal, nothing removed yet.** Written 2026-10-27 against commit
-`009e848` (v0.1.0 release prep). Approve or change it before anything is
-deleted.
+**Historical upstream proposal.** This describes commit `009e848`
+(2026-10-27, v0.1.0 release prep). It predates the Windows and Linux ports
+and this fork. For the current notices see [Licensing](../../licenses/LICENSE.md).
 
 Desktop Melee is a fork of [melee-pc](https://github.com/999sian/melee-pc). It
 still carries melee-pc's other ports, its netplay, its launcher, its updater
@@ -504,8 +504,8 @@ their own licenses. What changes is bookkeeping.
   the `SPDX-License-Identifier: GPL-3.0-or-later` line, say which melee-pc
   file they come from, and carry "Copyright (C) 2026 the melee-pc
   contributors" next to Desktop Melee's own line. They can't be relabeled as
-  Desktop Melee's alone. GPL section 5a (prominent notice of changes) is met
-  by that header and by the list in `licenses/LICENSE.md`.
+  Desktop Melee's alone. Include a prominent description and date of the
+  changes for GPL section 5(a).
 - **`licenses/LICENSE.md` section 2** ("`src/pc/`, `tools/`, `platforms/`,
   `cmake/` and `.github/` are original work for this port"): remove
   `platforms/`, and say that `CMakeLists.txt`, `src/pc/main.c` and the

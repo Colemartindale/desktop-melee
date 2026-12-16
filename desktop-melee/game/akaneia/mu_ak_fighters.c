@@ -4,8 +4,8 @@
  * contributors, GPL-3.0-or-later. Adaptations: PORT_NOTES.md (this folder).
  *
  * The fighters an m-ex disc adds: the registry between the m-ex data (mu_mex.c) and the fighters'
- * C (desktop-melee/game/akaneia/<fighter>/ for Akaneia 1.0.1's seven, desktop-melee/game/ace/
- * <fighter>/ for the ones ACE 2.0.0 adds). One build serves both discs: how many slots there are
+ * C (akaneia/ for Akaneia 1.0.1's seven and ACE's Wolf (SSBU), ace/ for the other 24 fighters
+ * ACE 2.0.1 adds). One build serves both discs: how many slots there are
  * and which fighter sits in which comes from the disc's MxDt, and a fighter is found by its file
  * name, so nothing here knows which disc is mounted.
  *
@@ -539,7 +539,7 @@ static int default_kind(int table, int mex_internal) {
 }
 
 /* The retail fighter an added one is built on: the playable retail kind whose functions its
- * MxDt ftFunction defaults name most often (B. Falcon: Captain Falcon; Blastoise: Bowser), -1
+ * MxDt ftFunction defaults name most often (Blood Falcon: Captain Falcon; Blastoise: Bowser), -1
  * when none. A function several fighters share counts for each; a tie goes to the lower kind. */
 int mu_ak_base_kind(int kind) {
     const int mex = mu_ak_mex_internal(kind);

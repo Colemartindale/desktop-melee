@@ -2,7 +2,7 @@
 /* Ported from Melee Unlocked (sourceport/game/ace/bfalcon/bfalcon.h, commit
  * 6bd5b51516051761228e386d79a7589cb346fd0a), Copyright (C) 2026 Hero88go and the Melee Unlocked
  * contributors, GPL-3.0-or-later. Adaptations: NOTES.md (this folder). */
-/* ACE 2.0.0's B. Falcon, native (PlBF.dat, ftDataBloodF; m-ex internal 45, external 44).
+/* ACE 2.0.0's Blood Falcon, native (PlBF.dat, ftDataBloodF; m-ex internal 45, external 44).
  *
  * A clone of Captain Falcon: his fighter file exports four m-ex slots (onload, ondeath,
  * move_logic, onframe) and MxDt names Captain Falcon's retail function for every other slot.
@@ -57,7 +57,7 @@ _Static_assert(ftBf_MS_SelfCount == 29, "29 rows in PlBF.dat's move_logic");
 _Static_assert(ftBf_SM_SpecialNCharge2 == 318, "animation id of state 364 in PlBF.dat");
 
 /* fp->u (fp+222C). Captain Falcon's two words stay where they are: his retail side special reads
- * and writes them. B. Falcon's own two words sit far behind them. */
+ * and writes them. Blood Falcon's own two words sit far behind them. */
 typedef struct ftBf_FighterVars {
     /* fp+222C */ u32 during_specials_start; /* Captain Falcon's */
     /* fp+2230 */ u32 during_specials;       /* Captain Falcon's */

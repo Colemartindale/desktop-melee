@@ -143,11 +143,11 @@ void mu_ak_results_aim(HSD_CObj* cobj, int slot, int big_loser);
 
 /* Kirby's copy abilities of the added fighters (common/mu_ak_kirby.c). An added kind is copied
  * only when its fighter has a native ability and its hat file is loaded. */
-int mu_ak_kirby_has_copy(int kind);                    /* native ability and hat loaded */
+int mu_ak_kirby_has_copy(int kind); /* native ability and hat loaded */
 int mu_ak_kirby_stand_in(int kind); /* retail kind Kirby copies in its place, -1 for none */
-void mu_ak_kirby_reset(void);                          /* ftKb_Init_800EE528, view change */
-void mu_ak_kirby_preload(int kind);                    /* ftKb_SpecialN_800EEC34 */
-void mu_ak_kirby_load(int kind);                       /* ftKb_SpecialN_800EED50 */
+void mu_ak_kirby_reset(void);       /* ftKb_Init_800EE528, view change */
+void mu_ak_kirby_preload(int kind); /* ftKb_SpecialN_800EEC34 */
+void mu_ak_kirby_load(int kind);    /* ftKb_SpecialN_800EED50 */
 void mu_ak_kirby_gain(HSD_GObj* gobj, int kind);       /* ftKb_SpecialN_800F1BAC */
 void mu_ak_kirby_lose(HSD_GObj* gobj, int kind);       /* ftKb_SpecialN_800EEEC4 */
 int mu_ak_kirby_special_n(HSD_GObj* gobj, int air);    /* 1 when the ability's special ran */

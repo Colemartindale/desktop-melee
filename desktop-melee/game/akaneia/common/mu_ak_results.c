@@ -233,6 +233,7 @@ void mu_ak_results_aim(HSD_CObj* cobj, int slot, int big_loser) {
     interest.y += dy;
     HSD_CObjSetEyePosition(cobj, &eye);
     HSD_CObjSetInterest(cobj, &interest);
-    OSReport("[ak] results: character kind %d win pose %d portrait moved (%g, %g, eye z %g) onto its head\n",
+    OSReport("[ak] results: character kind %d win pose %d portrait moved (%g, %g, eye z %g) onto "
+             "its head\n",
         ckind, pose, (double)dx, (double)dy, (double)eye.z);
 }

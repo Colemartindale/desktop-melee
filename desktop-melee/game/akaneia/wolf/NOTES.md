@@ -143,7 +143,7 @@ Melee Unlocked. Wolf's own descriptor and code are unchanged.
   the native layer does not read it (`mu_mex_parts_costume` reads the costume visibility instead).
 - CPU: no MexCPU spoof (none in either file's code). His PlCo CPU rows are read at internal 52,
   past PlCo.dat's 32 rows, as on the console; `desktop_melee_ak_cpu_list` turns a row outside
-  PlCo.dat into an empty list (as for Black Falcon without his spoof).
+  PlCo.dat into an empty list (as for Blood Falcon without his spoof).
 
 ### Shared state
 

@@ -2,7 +2,7 @@
 /* Ported from Melee Unlocked (sourceport/game/ace/bfalcon/bfalcon.c, commit
  * 6bd5b51516051761228e386d79a7589cb346fd0a), Copyright (C) 2026 Hero88go and the Melee Unlocked
  * contributors, GPL-3.0-or-later. Adaptations: NOTES.md (this folder). */
-/* ACE's B. Falcon: load, per-fighter events, the state table and the CPU helper (m-ex
+/* ACE's Blood Falcon: load, per-fighter events, the state table and the CPU helper (m-ex
  * "ftFunction" of PlBF.dat). */
 #include "bfalcon.h"
 
@@ -25,7 +25,7 @@
 
 /* ---- CPU: m-ex's "MexCPU" helper, linked into every fighter file built with symbols ---- */
 
-/* OnLoad passes 2: while the CPU logic runs, B. Falcon is presented as Captain Falcon (the CPU
+/* OnLoad passes 2: while the CPU logic runs, Blood Falcon is presented as Captain Falcon (the CPU
  * tables are indexed by fighter kind and have no row for him). m-ex keeps the kind in
  * ".bss.mexcpu_spoof" (+0FC0); it is only ever this value. It is an m-ex internal id (the
  * console's fp->kind); the native kind behind it is mu_ak_kind_from_mex's, which for a retail
@@ -91,7 +91,7 @@ static void ftBf_Init_OnLoad(HSD_GObj* gobj) {
 
 /* +005C "OnRespawn" (slot 1, the ondeath slot). Not Captain Falcon's ftCa_Init_OnDeath: his
  * clears the part override and his two side special words (fp+222C, fp+2230). This one clears
- * B. Falcon's two words and the part override, and leaves Captain Falcon's two alone. */
+ * Blood Falcon's two words and the part override, and leaves Captain Falcon's two alone. */
 static void ftBf_Init_OnDeath(HSD_GObj* gobj) {
     Fighter* fp = GET_FIGHTER(gobj);
     ftBf_FighterVars* fv = ftBf_Vars(fp);
