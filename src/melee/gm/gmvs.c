@@ -53,6 +53,7 @@
 
 #ifdef TARGET_PC
 #include "desktop_melee_game.h"
+#include "akaneia/akaneia.h" /* desktop-melee */
 #endif
 #endif
 
@@ -1070,6 +1071,12 @@ void fn_8016C7F0(void)
     {
         temp_r29_2 = (u8*) gm_801B6320();
         temp_r30 = gm_GetAllStarData();
+        /* desktop-melee: an Akaneia character has no retail 1P record row. */
+        if (gm_GetCurrentGameMode() == GM_TARGET_TEST ? MU_AK_CKIND(*temp_r29_2)
+                                                      : MU_AK_CKIND(temp_r30->x0.x0.ckind))
+        {
+            return;
+        }
         var_r28 = 0;
         if (gm_GetCurrentGameMode() == GM_TARGET_TEST) {
             var_r29_2 = gm_CKindToSelKind(*temp_r29_2);
@@ -2166,7 +2173,9 @@ void gm_Scene_Vs_OnExit(void* user_data)
             controller.state.match_result != OUTCOME_RETRY)
         {
             for (i = 0; i < 6; i++) {
-                if (Player_GetPlayerSlotType(i) == Gm_PKind_Human) {
+                if (Player_GetPlayerSlotType(i) == Gm_PKind_Human &&
+                    !MU_AK_CKIND(Player_GetPlayerCharacter(i))) /* desktop-melee: no record */
+                {
                     gmMainLib_8015D00C(
                         gm_CKindToSelKind(Player_GetPlayerCharacter(i)));
                 }

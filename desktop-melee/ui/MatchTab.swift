@@ -40,8 +40,19 @@ final class MatchSettings: ObservableObject {
     @Published var minutes: Int {
         didSet { Self.defaults.set(minutes, forKey: "match.minutes"); push() }
     }
+    /// 0 = the Dock; else the stage's StKind (Stage.all).
+    @Published var stage: Int {
+        didSet { Self.defaults.set(stage, forKey: "match.stage"); push() }
+    }
     @Published var startOnController: Bool {
         didSet { StartButton.enabled = startOnController }
+    }
+    /// Training: flash white on an L-cancel. Applies mid-match.
+    @Published var lcancelFlash: Bool {
+        didSet {
+            Self.defaults.set(lcancelFlash, forKey: "training.lcancelFlash")
+            desktop_melee_set_lcancel_flash(lcancelFlash)
+        }
     }
     @Published private(set) var active = false
     /// Pause and hide is on: the fighters are hidden.
@@ -51,7 +62,11 @@ final class MatchSettings: ObservableObject {
         let d = Self.defaults
         stocks = d.object(forKey: "match.stocks") as? Int ?? 4
         minutes = d.object(forKey: "match.minutes") as? Int ?? 7
+        let saved = d.object(forKey: "match.stage") as? Int ?? 0
+        stage = Stage.all.contains { $0.kind == saved } ? saved : 0
         startOnController = StartButton.enabled
+        lcancelFlash = d.object(forKey: "training.lcancelFlash") as? Bool ?? true
+        desktop_melee_set_lcancel_flash(lcancelFlash)
         push()
     }
 
@@ -69,12 +84,34 @@ final class MatchSettings: ObservableObject {
         desktop_melee_match_setup(&setup)
         setup.stocks = Int32(max(1, min(99, stocks)))
         setup.time_seconds = Int32(max(0, minutes) * 60)
+        setup.stage = Int32(stage)
         desktop_melee_set_match_setup(&setup)
     }
 }
 
+/// The places a match can be played: the Dock (Final Destination's floor
+/// stretched across it), the Dock Stage (Final Destination drawn to the
+/// Dock's shape at the bottom of the screen) or a tournament-legal stage
+/// floating over the desktop. `kind` is Melee's StKind.
+struct Stage {
+    let kind: Int
+    let name: String
+
+    static let all = [
+        Stage(kind: 0, name: "Dock"),
+        Stage(kind: Int(DESKTOP_MELEE_STAGE_DOCK), name: "Dock Stage"),
+        Stage(kind: 0x1F, name: "Battlefield"),
+        Stage(kind: 0x20, name: "Final Destination"),
+        Stage(kind: 0x1C, name: "Dream Land"),
+        Stage(kind: 0x08, name: "Yoshi's Story"),
+        Stage(kind: 0x02, name: "Fountain of Dreams"),
+        Stage(kind: 0x03, name: "Pokémon Stadium"),
+    ]
+}
+
 struct MatchTab: View {
     @ObservedObject var match: MatchSettings
+    var modDisc = ModDiscSettings.shared
     private let poll = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -115,6 +152,37 @@ struct MatchTab: View {
                     match.minutes = min(99, match.minutes + 1)
                 }
                 HStack(spacing: 10) {
+                    Image(systemName: "square.stack.3d.up")
+                        .frame(width: 18)
+                        .foregroundStyle(.secondary)
+                    MText("Stage", size: 19)
+                    Spacer()
+                    Menu {
+                        ForEach(Stage.all, id: \.kind) { stage in
+                            Button {
+                                if match.stage != stage.kind { match.stage = stage.kind }
+                            } label: {
+                                if match.stage == stage.kind {
+                                    Label(stage.name, systemImage: "checkmark")
+                                } else {
+                                    Text(stage.name)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            let stage = Stage.all.first { $0.kind == match.stage } ?? Stage.all[0]
+                            MText(stage.name, size: 19)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 11))
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .onChange(of: match.stage) { _ in MenuSound.confirm.play() }
+                }
+                HStack(spacing: 10) {
                     Image(systemName: "shippingbox")
                         .frame(width: 18)
                         .foregroundStyle(.secondary)
@@ -132,7 +200,7 @@ struct MatchTab: View {
                         .foregroundStyle(.secondary)
                     MParagraph("When time runs out, the match ends and Desktop Melee goes "
                                + "back to idle.",
-                               size: 17, width: 262)
+                               size: 15, width: 300)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -150,11 +218,33 @@ struct MatchTab: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            ModDiscSection(modDisc: modDisc)
+
+            Section(title: "Training") {
+                Toggle(isOn: $match.lcancelFlash) {
+                    OptionLabel(symbol: "bolt.fill", text: "Flash on L-cancel")
+                }
+                .toggleStyle(.switch)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onChange(of: match.lcancelFlash) { _ in MenuSound.confirm.play() }
+                MParagraph("Your fighter flashes white when an aerial's landing is "
+                           + "L-cancelled. Applies right away.",
+                           size: 15, width: 300)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             MText("Rule changes apply to the next match.", size: 15)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
-        .onAppear { match.refresh() }
-        .onReceive(poll) { _ in match.refresh() }
+        .onAppear {
+            match.refresh()
+            modDisc.refresh()
+        }
+        .onReceive(poll) { _ in
+            match.refresh()
+            modDisc.refresh()
+        }
     }
 }
 

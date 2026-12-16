@@ -37,6 +37,7 @@
 #include <sysdolphin/baselib/id.h>
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 typedef struct ftKirby_CostumeArchive {
     /* +0 */ HSD_Joint* joint;
@@ -2548,6 +2549,7 @@ void ftKb_Init_800EE528(void)
             unk_struct[5].matanim = NULL;
         }
     }
+    mu_ak_kirby_reset(); /* desktop-melee: the Akaneia fighters' hats */
 }
 
 void ftKb_Init_OnDeath(HSD_GObj* gobj)
@@ -2752,6 +2754,15 @@ void ftKb_SpecialN_800EEC34(int arg0, int arg1, int arg2)
     int i;
     int lo;
 
+    /* desktop-melee: an Akaneia fighter's hat and effect files, from MxDt. */
+    if (MU_AK_KIND(arg0)) {
+        mu_ak_kirby_preload(arg0);
+        /* desktop-melee: or the retail hat Kirby copies in its place. */
+        if ((arg0 = mu_ak_kirby_stand_in(arg0)) < 0) {
+            return;
+        }
+    }
+
     if (ftKb_Init_803CA9D0[arg0].filename != NULL) {
         lbDvd_800178E8(2, ftKb_Init_803CA9D0[arg0].filename, 4, 4, 0, 1, 3, 1,
                        0);
@@ -2780,6 +2791,15 @@ void ftKb_SpecialN_800EED50(s32 arg0, s32 arg1)
     ftKirby_CostumeArchive* item;
     Fighter_CostumeStrings* costumes;
     Fighter_CostumeStrings* cs;
+
+    /* desktop-melee: an Akaneia fighter's hat data and ftcmd table (m-ex hook at 800EEE80). */
+    if (MU_AK_KIND(arg0)) {
+        mu_ak_kirby_load(arg0);
+        /* desktop-melee: or the retail hat Kirby copies in its place. */
+        if ((arg0 = mu_ak_kirby_stand_in(arg0)) < 0) {
+            return;
+        }
+    }
 
     if (arg0 != -1 && arg0 != 4) {
         if (ftKb_Init_803CA9D0[arg0].filename != NULL) {
@@ -2819,6 +2839,12 @@ void ftKb_Init_UnkMotionStates5(void)
 void ftKb_SpecialN_800EEEC4(HSD_GObj* gobj, FighterKind kind)
 {
     HSD_GObjEvent cb;
+
+    /* desktop-melee: an Akaneia ability's lose export (m-ex kirby_function table 1). */
+    if (MU_AK_KIND(kind)) {
+        mu_ak_kirby_lose(gobj, kind);
+        return;
+    }
 
     if ((cb = ftKb_Init_803C9CC8[kind * 2 + 1]) != NULL) {
         cb(gobj);
@@ -3748,6 +3774,14 @@ void ftKb_SpecialN_Enter(Fighter_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
 
+    /* desktop-melee: an Akaneia ability's special (m-ex kirby_function table 2); an empty slot
+     * is the inhale. */
+    if (MU_AK_KIND(fp->u.kb.hat.kind)) {
+        if (!mu_ak_kirby_special_n(gobj, 0)) {
+            ftKb_SpecialN_800F5F68(gobj);
+        }
+        return;
+    }
     if (ftKb_Init_803C9DD0[fp->u.kb.hat.kind] != NULL) {
         ftKb_Init_803C9DD0[fp->u.kb.hat.kind](gobj);
     } else {
@@ -3758,6 +3792,13 @@ void ftKb_SpecialN_Enter(Fighter_GObj* gobj)
 void ftKb_SpecialAirN_Enter(Fighter_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
+    /* desktop-melee: m-ex kirby_function table 3 for an Akaneia ability. */
+    if (MU_AK_KIND(fp->u.kb.hat.kind)) {
+        if (!mu_ak_kirby_special_n(gobj, 1)) {
+            ftKb_SpecialN_800F6070(gobj);
+        }
+        return;
+    }
     if (ftKb_Init_803C9E54[fp->u.kb.hat.kind] != NULL) {
         ftKb_Init_803C9E54[fp->u.kb.hat.kind](gobj);
     } else {
@@ -3771,6 +3812,11 @@ void ftKb_SpecialN_800F16D0(Fighter_GObj* gobj, FighterKind kind)
     KirbyHatStruct* hat;
     PAD_STACK(8);
 
+    /* desktop-melee: an Akaneia ability's articles (m-ex kirby_function table 5). */
+    if (MU_AK_KIND(kind)) {
+        mu_ak_kirby_init_items(gobj, kind);
+        return;
+    }
     switch (kind) {
     case Ft_Kind_Mario:
         it_8026B3F8(DP(Article, g->copies[Ft_Kind_Mario]->hat_dynamics[0]),
@@ -3963,6 +4009,11 @@ void ftKb_SpecialN_800F1A8C(Fighter_GObj* gobj)
     Fighter* fp = GET_FIGHTER(gobj);
     FighterKind kind = fp->u.kb.hat.kind;
 
+    /* desktop-melee: an Akaneia ability's hurt export (m-ex kirby_function table 4). */
+    if (MU_AK_KIND(kind)) {
+        mu_ak_kirby_hurt(gobj, kind);
+        return;
+    }
     switch (kind) {
     case Ft_Kind_Popo:
         ftKb_SpecialNIc_80108D04(gobj);
@@ -4011,6 +4062,11 @@ void ftKb_Init_UnkMotionStates3(Fighter_GObj* gobj)
     Fighter* fp = GET_FIGHTER(gobj);
     FighterKind kind = fp->u.kb.hat.kind;
 
+    /* desktop-melee: an Akaneia ability's frame export (m-ex kirby_function table 7). */
+    if (MU_AK_KIND(kind)) {
+        mu_ak_kirby_frame(gobj, kind);
+        return;
+    }
     switch (kind) {
     case Ft_Kind_Koopa:
     case Ft_Kind_GKoops:
@@ -4026,9 +4082,22 @@ void ftKb_SpecialN_800F1BAC(Fighter_GObj* gobj, s32 kind, bool arg2)
     Fighter* fp = gobj->user_data;
     HSD_GObjEvent cb;
 
+    /* desktop-melee: an Akaneia kind Kirby cannot serve (no native ability, or its hat file is
+     * not loaded) is never held, and asking for one leaves Kirby what he has. */
+    if (MU_AK_KIND(fp->u.kb.hat.kind) && !mu_ak_kirby_has_copy(fp->u.kb.hat.kind)) {
+        fp->u.kb.hat.kind = Ft_Kind_Kirby;
+    }
+    if (MU_AK_KIND(kind) && !mu_ak_kirby_has_copy(kind)) {
+        kind = fp->u.kb.hat.kind;
+    }
+
     if (fp->u.kb.hat.kind != kind) {
         fp->u.kb.hat.kind = kind;
         ftKb_SpecialN_800F190C(gobj, fp->u.kb.hat.kind);
+        /* desktop-melee: an Akaneia ability's gain export (m-ex kirby_function table 0). */
+        if (MU_AK_KIND(fp->u.kb.hat.kind)) {
+            mu_ak_kirby_gain(gobj, fp->u.kb.hat.kind);
+        } else
         if ((cb = ftKb_Init_803C9CC8[fp->u.kb.hat.kind * 2]) != NULL) {
             cb(gobj);
         }

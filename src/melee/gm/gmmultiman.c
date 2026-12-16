@@ -13,7 +13,19 @@
 #include <melee/lb/lbdvd.h>
 #include <melee/lb/lbtime.h>
 #include <melee/lb/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
+/* desktop-melee: Stadium records are retail-only. Reject an Akaneia selection before its record
+ * pointers, completion bits or target-stage data are accessed. */
+static bool gmMultiman_RejectAkKind(int ckind)
+{
+    if (!MU_AK_CKIND(ckind)) {
+        return false;
+    }
+    gm_SetPendingGameMode(GM_MENU);
+    gm_SetNewGameModePending();
+    return true;
+}
 static CSSData gm_80490960;
 static StartMeleeData gm_80490AA8;
 static MatchExitInfo gm_80490BE0[2]; // second entry is just bss padding
@@ -269,6 +281,10 @@ void gm_801B63C4(GameModeState* arg0)
 
 void gm_801B6428(GameModeState* arg0)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->vs.unk_530.unk_584.unk_584)) {
+        return;
+    }
     struct gmm_x0_584_t* temp_r31;
     StartMeleeData* temp_r3 = gm_GetGameModeStateEnterData(arg0);
     s32 temp_r3_2;
@@ -320,6 +336,10 @@ void gm_801B6428(GameModeState* arg0)
 
 void gm_801B65D4(GameModeState* arg0)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->vs.unk_530.unk_584.unk_584)) {
+        return;
+    }
     s32 temp_r25;
     u8 temp_r25_2;
     s32 var_r29;
@@ -598,6 +618,10 @@ void gm_801B6B70(GameModeState* scene)
 
 void gm_801B6BE8(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     VsModeData* temp_r31;
     UnkMultimanData* temp_r30;
     StartMeleeData* temp_r3;
@@ -639,6 +663,10 @@ static inline void gmMultiman_SaveCompletionRecord(VsModeData* multiman,
                                                    UnkMultimanData* data,
                                                    s32* record, int mode)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(multiman->start.players[0].ckind)) {
+        return;
+    }
     if (data->x0_0) {
         if (mode == GM_10MAN_VS) {
             gmMainLib_8015D6D8(
@@ -665,6 +693,10 @@ static inline void gmMultiman_SaveCompletionRecord(VsModeData* multiman,
 
 void gm_801B6F44(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r29;
     s32* temp_r30;
@@ -709,6 +741,10 @@ void gm_801B70DC(GameModeState* scene)
 
 void gm_801B7154(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     VsModeData* temp_r31;
     UnkMultimanData* temp_r30;
     s32* temp_r29;
@@ -741,6 +777,10 @@ void gm_801B7154(GameModeState* scene)
 
 void gm_801B74F0(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r29;
     s32* temp_r30;
@@ -819,6 +859,10 @@ static inline void gmMultiman_SaveTimedRecord(VsModeData* multiman,
                                               u16* record,
                                               bool update_15_minute_record)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(multiman->start.players[0].ckind)) {
+        return;
+    }
     if (data->x0_0) {
         *record = data->x2;
         if (update_15_minute_record) {
@@ -844,6 +888,10 @@ static inline void gmMultiman_SaveScoreRecord(UnkMultimanData* data,
 
 void gm_801B7700(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     StartMeleeData* temp_r3;
     VsModeData* temp_r30;
     s32 var_r29;
@@ -864,6 +912,10 @@ void gm_801B7700(GameModeState* scene)
 
 void gm_801B7AA0(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r30;
     u16* temp_r31;
@@ -906,6 +958,10 @@ void gm_801B7C0C(GameModeState* scene)
 
 void gm_801B7C84(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     VsModeData* temp_r30;
     StartMeleeData* temp_r3;
     u16* temp_r27;
@@ -927,6 +983,10 @@ void gm_801B7C84(GameModeState* scene)
 
 void gm_801B8024(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r29;
     u16* temp_r30;
@@ -969,6 +1029,10 @@ void gm_801B81A8(GameModeState* scene)
 
 void gm_801B8220(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     VsModeData* temp_r30 = &gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman];
     StartMeleeData* temp_r3 = gm_GetGameModeStateEnterData(scene);
     s32* temp_r29;
@@ -987,6 +1051,10 @@ void gm_801B8220(GameModeState* scene)
 
 void gm_801B8580(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r30;
     s32* temp_r31;
@@ -1029,6 +1097,10 @@ void gm_801B86D4(GameModeState* scene)
 
 void gm_801B874C(GameModeState* scene)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     VsModeData* temp_r29 = &gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman];
     StartMeleeData* temp_r3 = gm_GetGameModeStateEnterData(scene);
     s32* temp_r28;
@@ -1064,6 +1136,10 @@ void gm_801B874C(GameModeState* scene)
 
 void gm_801B8AF8(GameModeState* arg0)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (gmMultiman_RejectAkKind(gmMainLib_804D3EE0->modes.table[GmVsMode_Multiman].start.players[0].ckind)) {
+        return;
+    }
     UnkMultimanData* temp_r3_2;
     VsModeData* temp_r30;
     s32* temp_r31;

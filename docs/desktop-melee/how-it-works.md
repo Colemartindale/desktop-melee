@@ -1,7 +1,8 @@
 # How Desktop Melee works
 
 Desktop Melee runs the real Super Smash Bros. Melee on your Mac's desktop. The
-fighters stand on top of the Dock, the screen edges are the blastzones, and
+fighters can stand on the Dock or a floating stage. Blast zones sit just
+past the screen edges, and
 the rest of the screen stays usable. This page explains every layer, from the
 GameCube disc to the transparent window, and why each piece is built the way
 it is.
@@ -62,11 +63,9 @@ flowchart TB
 | 3. Platform | `src/pc/`, `extern/aurora/` | [melee-pc](https://github.com/999sian/melee-pc), [aurora](https://github.com/encounter/aurora) | Replaces the GameCube's graphics chip, disc drive, controllers and OS with PC equivalents. |
 | 4. Desktop Melee | `desktop-melee/` (+ marked hooks) | this project | Turns a full-screen game into a desktop overlay with a menu bar app. |
 
-**Why this works well:** the game logic is Melee's own, frame for frame. No
-part of the fighting is re-imagined: wavedashes, hitstun, ledge grabs and
-knockback behave exactly like on a GameCube, because the same code runs.
-Desktop Melee only changes *where* things are drawn and *what the stage is*,
-never how the game plays.
+The port runs Melee's decompiled game logic. This fork also adds native
+fighter code, stage choices and practice feedback. It hasn't been compared
+side by side with a console.
 
 ---
 
@@ -117,6 +116,10 @@ runtime. That is why you need one.
 - **Supported image:** Melee USA, revision 2 (NTSC-U 1.02, game id `GALE01`),
   unmodified. Desktop Melee checks it before booting
   ([section 14](#14-the-disc-check-and-the-welcome-window)).
+- **Optional mod disc:** After the base disc check, the game can read its
+  files from one verified Akaneia 1.0.1 or ACE 2.0.1 image. The build
+  registers 32 native fighter definitions. The picker only offers added
+  fighters available on the active disc. See [the tracker](akaneia-fighters.md).
 - **Read through nod:** aurora opens the image with
   [nod](https://github.com/encounter/nod), so `.iso`, `.ciso` and `.rvz` all
   work. Raw images are memory-mapped.
@@ -254,7 +257,7 @@ flowchart TB
     HOOKS --> dm_game
 ```
 
-What each hook changes, in one line:
+Key hooks in the overlay:
 
 | Hook (file) | Change |
 |---|---|
@@ -263,10 +266,11 @@ What each hook changes, in one line:
 | `src/pc/vi.c` | Before the frame loop calls `exit()`, Desktop Melee closes its windows (`desktop_melee_before_exit`), while RmlUi is still whole. |
 | `src/melee/gm/gmboot.c` | Boot straight into `GM_DESKTOP_MELEE`, never the title screen. |
 | `src/sysdolphin/baselib/displayfunc.c` | "Clear the screen" clears to transparent, not black. |
-| `src/melee/gr/grdisplay.c`, `src/melee/gr/ground.c` | Don't draw the stage or background models. |
+| `src/melee/gr/grdisplay.c`, `src/melee/gr/ground.c` | Filter stage parts and meshes for the selected stage. |
 | `src/melee/cm/camera.c` | Fixed desktop camera instead of Melee's zooming one; moves the window platforms each frame; the "on screen" test covers the widescreen width. |
 | `src/melee/mp/mplib.c` | Stretch Final Destination's floor to the Dock's width; add the window platforms. |
-| `src/melee/gr/ground.c` | Blastzones = the screen edges. |
+| `src/melee/gr/ground.c` | Use the off-screen blast zones in section 9.5. |
+| `src/melee/ft/kinds/ftCommon/ftCo_LandingAir.c` | On a successful L-cancel, reuse the tech flash for human players. The Match tab switch defaults to on and takes effect immediately. |
 | `src/melee/if/ifstock.c`, `src/melee/if/ifstatus.c`, `src/melee/if/ifall.c` | Stocks and percents into the notch island, the bottom, or hidden. |
 | `src/melee/if/iftime.c` | Timer at half size at the top, or hidden. |
 | `src/melee/if/ifnametag.c` | P1/P2/CPU tags always on, or off. |
@@ -294,11 +298,11 @@ sequenceDiagram
     Pad->>Game: buttons and sticks (PAD)
     Game->>DM: desktop_melee_map_buttons(), desktop_melee_tap_jump()
     DM-->>Game: remapped buttons, jump allowed?
-    Game->>Game: physics, hitboxes, collision on the Dock-wide floor
+    Game->>Game: physics, hitboxes, collision on the chosen stage
     Game->>DM: desktop_melee_camera()
     DM-->>Game: fixed eye, target and 30° field of view
-    Game->>Aurora: erase to transparent, then draw fighters, effects, HUD
-    Note over Game,DM: the stage and background are skipped (desktop_melee_hide_stage)
+    Game->>Aurora: erase to transparent, then draw visible stage parts, fighters, effects, HUD
+    Note over Game,DM: Dock hides the whole stage. Other choices hide the background.
     Aurora->>Mac: frame with alpha = coverage, premultiplied
     Mac->>Mac: blend over your desktop
     Game->>Game: VIWaitForRetrace (wait for the next frame)
@@ -361,7 +365,7 @@ the stage.
 ### 9.1 The rule
 
 - **x = 0** is the middle of the screen.
-- **y = 0** is the top of the Dock (the floor).
+- **y = 0** is the floor height returned by `world_floor()`.
 - The screen is **U** Melee units wide. U = 490 at 100% fighter size, the
   same width as Final Destination's blastzones, so fighters look the size
   they would on a TV. The Display tab's size control sets
@@ -390,10 +394,28 @@ would make the fighters drift away from the Dock, so `desktop_melee_camera()` in
 - Screen shake is Melee's own quake offset, added to the camera unless you
   turn it off in the Display tab.
 
-### 9.3 The floor: Final Destination, stretched
+### 9.3 Choosing a stage
 
-A match always uses Final Destination: one flat floor, no hazards, and no
-platforms of its own (the player's windows can be platforms, section 9.4).
+The macOS Match tab saves the stage for the next match. In
+`desktop-melee/game/gmdesktopmelee.c`, both Dock choices load Final Destination.
+The other choices load their own stage and keep its collision width.
+
+**Floating stages** are Battlefield, Final Destination, Dream Land, Yoshi's
+Story, Fountain of Dreams and Pokémon Stadium. The camera places their
+origin 40% of the screen height above the bottom, or 15% of the screen
+height above the Dock if that's higher. In `desktop_melee.c`,
+`STAGE_BACKGROUNDS` tells `grdisplay.c` which parts to skip or keep.
+On Yoshi's Story and Pokémon Stadium, scenery shares a part with the
+platform, so the renderer also hides individual meshes.
+
+**Dock Stage** draws Final Destination at the bottom for players with a
+hidden or side Dock. macOS measures or estimates the Dock's length and
+thickness. The floor is centered, at most 95% of the screen width, with
+its top one Dock thickness plus 6 points above the bottom. The visible
+model stretches with the collision. Visible stocks and percents sit on
+the stage's face.
+
+**Dock** is the default. The model is invisible and the real Dock is the floor.
 When the stage's collision loads, `src/melee/mp/mplib.c` stretches
 it horizontally so the floor spans the Dock exactly:
 
@@ -428,18 +450,14 @@ the stage's own would sit by the side blastzones.
 
 **On Windows** (`platform_windows.c`) the floor is the taskbar, which spans
 the screen, so the floor runs on past both edges, out of sight. The side
-blastzones then move a little way past the edges (`OFFSCREEN_ROOM` in
-`desktop_melee.c`, 20% of the screen's width, inside the floor's ends):
-there Melee shows a fighter in its magnifying-glass bubble and deals its
-off-screen damage. macOS and Linux floors end on screen, so theirs stay at
-the screen's edges.
+blast zones stay inside the floor's ends (section 9.5).
 
 ### 9.4 Window platforms
 
 The top edges of the player's other windows are drop-through platforms, as
 Melee's moving platforms are (Yoshi's Story's cloud): fighters land on them,
 drop through them, grab a window's top corners as ledges, and ride a window
-that is dragged. Linux only for now; macOS and Windows list no windows yet
+that is dragged. Linux and Windows support this. macOS lists no windows yet
 (`desktop_melee_platform_windows`, porting.md section 3).
 
 - **The stage side** (`desktop-melee/game/desktop_melee_platforms.c`): when
@@ -455,19 +473,17 @@ that is dragged. Linux only for now; macOS and Windows list no windows yet
   highest pieces win, and each keeps the platform slot it had, so a platform
   never swaps under a fighter.
 
-### 9.5 Blastzones
+### 9.5 Blast zones
 
-`desktop_melee_blastzones()` makes the screen edges the blastzones (`src/melee/gr/ground.c`):
+Crossing the screen edge doesn't immediately cost a stock. On every stage,
+`desktop_melee_blastzones()` puts the left, right and top boundaries 20% of
+a **screen width** beyond the picture. The bottom boundary is 10% of a
+screen width below it. The fixed camera leaves room for an off-screen recovery.
 
-```text
-left   = −U / 2              right  = +U / 2
-top    = (H − floor) · u     bottom = −floor · u
-```
-
-Fly off any edge of your screen and you lose a stock. Under a floor as wide
-as the screen (Linux's panel), nobody can fall past it, so the bottom
-blastzone drops half a screen width lower: a spiked fighter bounces on the
-floor instead of being KO'd just under the panel.
+Two exceptions apply only to **Dock**. If the floor covers at least 90% of
+the width, the bottom margin grows to 50% so a spike can bounce off the floor.
+If the floor extends past both sides, each side boundary must also be at
+least 10 Melee units inside its end.
 
 ### 9.6 What "latched" means
 
@@ -480,7 +496,7 @@ fighters. So the size and the HUD placement are *latched* when a match starts
 
 ## 10. Stocks and percents in the notch island
 
-On a MacBook with a notch, Desktop Melee draws a black "island" window around
+With Island selected on a MacBook outside Dock Stage, Desktop Melee draws a black "island" window around
 the notch and moves Melee's own stock icons and damage percents into it, P1
 on the left, P2 on the right.
 
@@ -523,7 +539,7 @@ stateDiagram-v2
     Idle: nothing drawn, overlay fully clear
     Idle: loads icons, portraits, menu sounds once
     Match: VS match
-    Match: Final Destination stretched to the Dock
+    Match: selected stage
     Match: items off, no self-destruct penalty
     Idle --> Match: menu bar "Start", or Start on a controller (if turned on)
     Match --> Match: "Start" again restarts it
@@ -535,7 +551,7 @@ When a match starts (`onEnterVs`), the setup comes from the menu bar
 
 - Two players: character, costume, human or CPU, CPU level 1–9, and which
   controller port plays each human.
-- Stocks (default 4) and time limit (default 7 minutes, 0 = none).
+- Stage (default Dock), stocks (default 4) and time limit (default 7 minutes, 0 = none).
 - Pausing goes through `check_for_pauser_override`, so Pause and hide can
   pause *as* the first human player: that player's Start resumes.
 
@@ -575,8 +591,8 @@ The tabs:
 
 | Tab | What it sets |
 |---|---|
-| Match | Stocks, time, Start/Restart, Pause and hide and its shortcut (default ⌃⌥M). |
-| Players | Character, costume, human/CPU, CPU level, for P1 and P2. Real portraits and announcer callouts from your disc. |
+| Match | Stage, Flash on L-cancel, stocks, time, Start/Restart, Pause and hide and its shortcut (default ⌃⌥M). Mod disc: Off, or a mod's disc image (Akaneia 1.0.1 or ACE 2.0.1), checked by size and SHA-1 and opened the next time Desktop Melee starts ([akaneia-fighters.md](akaneia-fighters.md), F1). |
+| Players | Character, costume, human/CPU, CPU level, for P1 and P2. Real portraits and announcer callouts from your disc. On a verified mod disc, the fighters it adds that are ported follow Melee's 25, with the disc's icons, portraits and names ([akaneia-fighters.md](akaneia-fighters.md)). |
 | Controls | Controller port per player, tap jump, button map (A B X Y Z L R), shared UCF setting. |
 | Display | Screen, fighter size (50–200%), stocks/percents placement, timer, tags, screen shake. |
 | Sound | Master, music and effects volume (shared with melee-pc), menu sounds. |
@@ -731,11 +747,11 @@ flowchart LR
   survives rebuilds. Ad-hoc signing works too, but macOS asks again after
   every build.
 - **Release builds:** `DESKTOP_MELEE_RELEASE=1 desktop-melee/package.sh` makes
-  the app for the releases page: no font from your disc, a check that fails
+  an upstream release build: no font from your disc, a check that fails
   if any game file is inside, the license texts in `Contents/Resources/licenses`,
   ad-hoc signing (it isn't notarized, so players use "Open Anyway" once), no
   install, and a zip in `dist/`. It opens on the macOS it was built on and
-  later.
+  later. Keep builds of this fork private.
 
 ---
 
@@ -770,7 +786,7 @@ Everything outside `desktop-melee/` that Desktop Melee changed is tagged `deskto
 a comment, usually inside `#ifdef TARGET_PC`. The full list, required by the
 GPL for modified files, is in
 [licenses/LICENSE.md](../../licenses/LICENSE.md#desktop-melee); the table in
-[section 6](#6-layer-4-desktop-melee) says what each hook does. To see them
+[section 6](#6-layer-4-desktop-melee) covers the main overlay hooks. To see them
 all:
 
 ```sh
@@ -799,7 +815,8 @@ desktop-melee/
 │   └── disc_check.cpp                USA 1.02 check (background thread)
 ├── game/
 │   ├── gmdesktopmelee.c              GM_DESKTOP_MELEE: idle scene + VS match
-│   └── desktop_melee_assets.c        finds icons/portraits/sounds in archives
+│   ├── desktop_melee_assets.c        finds icons/portraits/sounds in archives
+│   └── akaneia/                      Akaneia's added fighters (akaneia-fighters.md, PORT_NOTES.md)
 ├── ui/                               SwiftUI menu bar app (one file per tab)
 │   ├── Settings.swift                the desktop-melee defaults suite
 │   └── bridge/                       DesktopMeleeBridge: the C API Swift calls
@@ -830,7 +847,7 @@ desktop-melee/
 | **`DISC_STRUCT`** | A GCC attribute that byte-swaps a struct's fields on access. |
 | **MEM1** | The GameCube's 24 MB of main memory, mapped so its addresses survive in 32 bits. |
 | **Melee unit** | Melee's distance unit; Final Destination's blastzones are 490 units apart. |
-| **Blastzone** | The invisible boundary; crossing it loses a stock. Here: your screen edges. |
+| **Blastzone** | The invisible boundary; crossing it loses a stock. Here it sits past the screen edge. |
 | **Coverage alpha** | How much of a pixel the game drew, kept in the alpha channel so the window can be see-through. |
 | **Premultiplied alpha** | Color already multiplied by its alpha: what macOS needs for transparent layers. |
 | **Notch island** | The black window around the MacBook notch that holds stocks and percents. |

@@ -31,6 +31,7 @@
 #include <melee/lb/lb_00B0.h>
 #include <melee/lb/lb_00F9.h>
 #include <melee/pl/plbonuslib.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 bool ftCo_800DE9B8(Fighter_GObj* gobj)
 {
@@ -103,6 +104,8 @@ void ftCo_800DEBD0(Fighter_GObj* gobj)
         ftKb_SpecialN_800F5D04(gobj, true);
     }
     ftCo_800DEAE8(gobj, ftCo_MS_AppealSR, ftCo_MS_AppealSL);
+    /* desktop-melee: m-ex OnAppeal, after entering the taunt. */
+    mu_ak_call(fp->kind, MU_AK_HOOK_APPEAL, gobj);
 }
 
 void ftCo_AppealS_Anim(Fighter_GObj* gobj)

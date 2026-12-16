@@ -947,6 +947,7 @@ void mpLibLoad(MapCollData* coll_data)
                 desktop_melee_c = 0.5f * (dock_left + dock_right);
             }
         }
+        desktop_melee_stage_stretched(desktop_melee_k, desktop_melee_c);
     }
     /* desktop-melee overlay: drop-through platforms for the tops of the
      * player's windows (desktop_melee_platforms.c), added after the stretch
@@ -958,9 +959,14 @@ void mpLibLoad(MapCollData* coll_data)
     const bool desktop_melee_joints_done = coll_data != desktop_melee_disc;
 #define DESKTOP_MELEE_X(x) (desktop_melee_c + desktop_melee_k * (x))
 #define DESKTOP_MELEE_JX(x) (desktop_melee_joints_done ? (x) : DESKTOP_MELEE_X(x))
+    /* Collision bound to a stretched model is moved by the model's matrix
+     * every frame (mpLib_80055E9C), so its base positions stay as on
+     * the disc or the stretch would be applied twice. */
+#define DESKTOP_MELEE_MODEL_STRETCHED desktop_melee_stage_model_stretched()
 #else
 #define DESKTOP_MELEE_X(x) (x)
 #define DESKTOP_MELEE_JX(x) (x)
+#define DESKTOP_MELEE_MODEL_STRETCHED false
 #endif
     mpLib_80458868[0].right = F32_MAX;
     mpLib_80458868[0].top = F32_MAX;
@@ -1009,7 +1015,9 @@ void mpLibLoad(MapCollData* coll_data)
     for (i = 0; i < coll_data->vert_count; i++) {
         raw_x = DP(DiscVec2, coll_data->verts)[i].x;
         x = DESKTOP_MELEE_X(scale * raw_x);
-        raw_x = scale != 0.0f ? x / scale : raw_x;
+        if (!DESKTOP_MELEE_MODEL_STRETCHED) {
+            raw_x = scale != 0.0f ? x / scale : raw_x;
+        }
         groundCollVtx[i].base_pos.x = raw_x;
         groundCollVtx[i].pos.x = x;
         groundCollVtx[i].prev_pos.x = x;
@@ -1033,6 +1041,7 @@ void mpLibLoad(MapCollData* coll_data)
     }
 #undef DESKTOP_MELEE_X
 #undef DESKTOP_MELEE_JX
+#undef DESKTOP_MELEE_MODEL_STRETCHED
     mpLib_804D64B4 = coll_data;
     if (coll_data != NULL) {
         mpIsland_8005A728();
@@ -7011,4 +7020,11 @@ void mpLib_DrawZones(void)
         subject = subject->prev;
     }
     HSD_StateInvalidate(-1);
+}
+
+/* desktop-melee: the stage's collision joint list, for an Akaneia fighter's own ledge search
+ * (desktop-melee/game/akaneia/akaneia.h). */
+CollJoint* mu_ak_mp_joint_list(void)
+{
+    return jointListStart;
 }

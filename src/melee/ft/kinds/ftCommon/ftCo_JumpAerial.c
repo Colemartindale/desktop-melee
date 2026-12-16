@@ -32,6 +32,7 @@
 #ifdef TARGET_PC
 #include "desktop_melee_game.h"
 #include <melee/pl/player.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 /* desktop-melee: tap jump can be turned off per player. CPUs always keep it;
  * Nana (reported as a CPU) follows her player's setting, like Popo. */
 #define DESKTOP_MELEE_TAP_JUMP(fp)                                                      \
@@ -112,6 +113,10 @@ bool ftCo_JumpAerial_CheckInput(Fighter_GObj* gobj, bool arg1)
             v.z = 0.0F;
             ft_800D2E7C(gobj, &v);
             return true;
+        }
+        /* desktop-melee: m-ex onDoubleJump; an added fighter with an empty slot has none. */
+        if (MU_AK_KIND(fp->kind)) {
+            return mu_ak_call(fp->kind, MU_AK_HOOK_DOUBLEJUMP, gobj);
         }
         switch (fp->kind) {
         case Ft_Kind_Ness:

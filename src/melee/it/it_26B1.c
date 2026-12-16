@@ -34,6 +34,7 @@
 #include <melee/lb/lb_00B0.h>
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/jobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 #if MUST_MATCH
 static inline float my_sqrtf(float x)
@@ -204,6 +205,12 @@ int it_8026B3C0(ItemKind kind)
 /// Store Item article pointer to table
 void it_8026B3F8(Article* article, ItemKind kind)
 {
+    /* desktop-melee: an Akaneia fighter's article (kinds past the retail ones) is kept by the
+     * registry (akaneia/mu_ak_fighters.c). */
+    if (kind > It_Kind_Kyasarin_Egg) {
+        mu_ak_article_store(kind, article);
+        return;
+    }
     DP_SET(it_804D6D38[kind - It_Kind_Section_Monster_Character_Misc_Start].v,
            article);
 }
@@ -502,6 +509,7 @@ bool it_8026B894(HSD_GObj* gobj, HSD_GObj* ref_gobj)
     if (ip->owner == ref_gobj) {
         ip->owner = NULL;
         result = true;
+        mu_ak_item_owner_forget(ref_gobj); /* desktop-melee: the first owner of an added item */
     }
 
     if (ip->xC64_reflectGObj == ref_gobj) {

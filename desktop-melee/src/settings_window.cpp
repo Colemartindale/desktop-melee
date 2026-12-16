@@ -273,7 +273,17 @@ int costume_count(int ckind) {
 }
 
 const char* fighter_name(int ckind) {
-    return ckind >= 0 && ckind < 0x1A ? kNames[ckind] : "?";
+    if (ckind >= 0 && ckind < 0x1A) {
+        return kNames[ckind];
+    }
+    /* A fighter a mod disc added: the name the disc gives it. */
+    for (const Fighter& f : s_roster) {
+        const char* name = f.ckind == ckind ? desktop_melee_roster_name(f.icon) : nullptr;
+        if (name != nullptr) {
+            return name;
+        }
+    }
+    return "?";
 }
 
 /* ---- Match tab ---------------------------------------------------------- */

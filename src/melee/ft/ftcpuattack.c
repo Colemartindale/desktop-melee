@@ -26,6 +26,10 @@
 #include <sysdolphin/baselib/debug.h>
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
+/* desktop-melee: PlCo.dat's CPU tables keep the disc's fighter order; an Akaneia disc puts its
+ * added fighters before the special ones (MU_AK_CPU_KIND, akaneia.h), and a row that is no list
+ * on the disc reads as an empty one (MU_AK_CPU_LIST). */
 
 typedef struct ftCo_CollData {
     /* +00 */ u8 pad0[4];
@@ -1803,8 +1807,7 @@ bool ftCo_800B8A9C(Fighter* fp)
             result =
                 ftCo_800B4AB0(
                     fp, target,
-                    DP(void,
-                       DP(DiscU32, Fighter_804D64FC->x8)[fp->kind].v));
+                    MU_AK_CPU_LIST(Fighter_804D64FC->x8, fp->kind));
             if (result != 0) {
                 cpu->xA4 = result;
                 return true;
@@ -1828,7 +1831,7 @@ bool ftCo_800B8A9C(Fighter* fp)
         }
         result = ftCo_800B4AB0(
             fp, target,
-            DP(void, DP(DiscU32, Fighter_804D64FC->x4)[fp->kind].v));
+            MU_AK_CPU_LIST(Fighter_804D64FC->x4, fp->kind));
         if (result != 0) {
             cpu->xA4 = result;
             return true;
@@ -1867,7 +1870,7 @@ bool ftCo_800B8A9C(Fighter* fp)
         }
         result = ftCo_800B52AC(
             fp, target,
-            DP(void, DP(DiscU32, Fighter_804D64FC->x18)[fp->kind].v),
+            MU_AK_CPU_LIST(Fighter_804D64FC->x18, fp->kind),
             weapon_reach);
         if (result != 0) {
             cpu->xA4 = result;
@@ -1877,7 +1880,7 @@ bool ftCo_800B8A9C(Fighter* fp)
     if (cpu->level > 5 && ftCo_800B9F6C(target)) {
         result = ftCo_800B4AB0(
             fp, target,
-            DP(void, DP(DiscU32, Fighter_804D64FC->x10)[fp->kind].v));
+            MU_AK_CPU_LIST(Fighter_804D64FC->x10, fp->kind));
         if (result != 0) {
             cpu->xA4 = result;
             return true;
@@ -1901,7 +1904,7 @@ bool ftCo_800B8A9C(Fighter* fp)
     if (var_r0 != 0) {
         result = ftCo_800B4AB0(
             fp, target,
-            DP(void, DP(DiscU32, Fighter_804D64FC->x1C)[fp->kind].v));
+            MU_AK_CPU_LIST(Fighter_804D64FC->x1C, fp->kind));
         if (result != 0) {
             cpu->xA4 = result;
             cpu->xF8_b7 = 1;
@@ -1910,7 +1913,7 @@ bool ftCo_800B8A9C(Fighter* fp)
     }
     result = ftCo_800B4AB0(
         fp, target,
-        DP(void, DP(DiscU32, Fighter_804D64FC->x4)[fp->kind].v));
+        MU_AK_CPU_LIST(Fighter_804D64FC->x4, fp->kind));
     if (result != 0) {
         cpu->xA4 = result;
         return true;
@@ -1918,7 +1921,7 @@ bool ftCo_800B8A9C(Fighter* fp)
     if (cpu->x50 != NULL) {
         result = ftCo_800B5AB0(
             fp, cpu->x50,
-            DP(void, DP(DiscU32, Fighter_804D64FC->x14)[fp->kind].v));
+            MU_AK_CPU_LIST(Fighter_804D64FC->x14, fp->kind));
         if (result != 0) {
             cpu->xA4 = result;
             return true;
@@ -2336,7 +2339,7 @@ bool ftCo_800B9CBC(Fighter* fp)
         return false;
     }
     if (temp_f31 < 0.08726646192371845 && temp_f31 > -0.08726646192371845) {
-        temp_r31->xA4 = ftCo_800B6208(DP(void, DP(DiscU32, Fighter_804D64FC->xC)[fp->kind].v));
+        temp_r31->xA4 = ftCo_800B6208(MU_AK_CPU_LIST(Fighter_804D64FC->xC, fp->kind));
         if (temp_r31->xA4 != 0) {
             return true;
         }
@@ -2428,21 +2431,21 @@ bool ftCo_800BA2E8(Fighter* fp, Fighter* arg1)
     PAD_STACK(0x10);
 
     if (fp->cur_pos.x - arg1->cur_pos.x > 0.0) {
-        if (ftCo_800A2A70(fp, false) > DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, false) > DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA160(fp);
             return true;
         }
-        if (ftCo_800A2A70(fp, true) > DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, true) > DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA224(fp);
             return true;
         }
         return false;
     } else {
-        if (ftCo_800A2A70(fp, true) > DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, true) > DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA224(fp);
             return true;
         }
-        if (ftCo_800A2A70(fp, false) > DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, false) > DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA160(fp);
             return true;
         }
@@ -2455,13 +2458,13 @@ void ftCo_800BA674(Fighter* fp, Fighter* arg1)
     PAD_STACK(0x10);
 
     if (fp->cur_pos.x - arg1->cur_pos.x > 0.0) {
-        if (ftCo_800A2A70(fp, false) > 2.0 * DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, false) > 2.0 * DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA160(fp);
         } else {
             ftCo_800BA224(fp);
         }
     } else {
-        if (ftCo_800A2A70(fp, true) > 2.0 * DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v) {
+        if (ftCo_800A2A70(fp, true) > 2.0 * DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v) {
             ftCo_800BA224(fp);
         } else {
             ftCo_800BA160(fp);

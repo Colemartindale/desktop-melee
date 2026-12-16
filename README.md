@@ -1,28 +1,50 @@
 <h1 align="center"><img src="docs/desktop-melee/images/header.png" alt="Desktop Melee" width="760"></h1>
 
 Super Smash Bros. Melee on your Mac's desktop. The fighters stand on top of
-the Dock, the screen edges are the blastzones, and your apps keep working
-underneath. Set up the match from the menu bar, plug in a controller, and
+the Dock. Blast zones sit just past the screen edges, and your apps keep
+working underneath. Set up the match from the menu bar, plug in a controller, and
 play.
 
 ![Desktop Melee on a Mac desktop](docs/desktop-melee/images/overlay.svg)
 
-**Beta (0.1.3), for macOS, Linux and Windows.**
+## About this fork
 
-**You need your own Melee disc image (USA 1.02). No game data is included.**
-Desktop Melee is a fan project. It is not affiliated with or endorsed by
-Nintendo or HAL Laboratory.
+This is a fork of [Mwrnk's Desktop Melee](https://github.com/Mwrnk/desktop-melee).
+It was built with a lot of help from AI coding agents. It's been tested only
+on macOS and hasn't been compared side by side with a console.
+
+- **Match → Stage** adds six stages just for fun. Battlefield, Final
+  Destination, Dream Land, Yoshi's Story, Fountain of Dreams and Pokémon
+  Stadium float over your desktop without their backgrounds.
+- **Dock Stage** draws Final Destination in the shape of your Dock at the
+  bottom of the screen. Try it if your Dock is hidden or on the side.
+- **Match → Training → Flash on L-cancel** makes your fighter flash white
+  on a successful L-cancel so you can practice the timing.
+- **Blast zones** sit just past the screen edges, giving you room to recover.
+- **32 mod fighters** across Akaneia 1.0.1 and ACE 2.0.1 run as native C.
+  Most of the code came from [Melee Unlocked](https://github.com/Hero88go/melee-unlocked).
+- **Players** has player cards styled after Melee's character select screen.
+
+**Source only.** There's no app download for this fork. [Build it yourself](#build-and-run)
+with `desktop-melee/build.sh` and `desktop-melee/package.sh`. Don't share the built app.
+
+**Bring your own discs.** You need an unmodified Melee USA 1.02 disc image.
+For the extra fighters, choose one mod disc at a time in **Match → Mod disc**,
+then quit and reopen the app. ACE has all 32; Akaneia has seven of them. Only the exact releases above pass the size
+and SHA-1 checks. The game reads the fighters' art and sound from that disc.
+No game data is included.
+
+This independent fan project is unaffiliated with the projects and teams
+credited below, Nintendo and HAL Laboratory.
 
 ## What it is
 
 - **The real game.** It runs Melee's own code, built from the community
-  decompilation, so movement, hitboxes and knockback are exactly Melee's. It
-  is not an emulator.
+  decompilation, through the native melee-pc port.
 - **A see-through overlay.** One transparent, click-through window covers the
-  screen. Only the fighters, effects and HUD are drawn.
-- **Your desktop is the stage.** Final Destination's floor is stretched to the
-  width of your Dock, the screen edges are the blastzones, and stocks and
-  percents sit in a black "island" around the MacBook notch.
+  screen. You see the fighters, effects, HUD and any visible stage.
+- **On the default Dock stage,** Final Destination's floor is stretched to the
+  width of your Dock. Stocks and percents sit in a black "island" around the MacBook notch.
 - **A menu bar app.** Pick characters and costumes (with Melee's own
   portraits and announcer), CPU levels, controller ports, button maps, tap
   jump, fighter size, HUD placement and more.
@@ -42,11 +64,12 @@ flowchart LR
 The full explanation, layer by layer, with diagrams: **[How Desktop Melee
 works](docs/desktop-melee/how-it-works.md)**. It covers decompilation versus
 emulation, how the window becomes see-through, the math that maps your screen
-into Melee's world, the menu bar app, and every file.
+into Melee's world, the menu bar app and the project layout.
 
-## Download
+## Original project downloads
 
-Each [release](https://github.com/Mwrnk/desktop-melee/releases) has:
+These instructions are for **upstream Desktop Melee 0.1.3**. The downloads
+exclude this fork's changes. Each [release](https://github.com/Mwrnk/desktop-melee/releases) has:
 
 - `Desktop-Melee-<version>-macOS-arm64.zip`: a Mac with Apple silicon and
   **macOS 27 or later**.
@@ -106,7 +129,7 @@ If Steam is running, its Desktop Layout can turn your controller into a
 mouse and keyboard while you play, since Desktop Melee never takes the focus
 from your other apps. Turn it off in Steam's **Settings → Controller**.
 
-### Disc setup
+## Disc setup
 
 On first launch, a welcome window asks for your disc image and checks it, then
 shows what Desktop Melee is, has you pick up a controller, and shows where it
@@ -115,6 +138,9 @@ lives in the menu bar:
 <p align="center"><img src="docs/desktop-melee/images/disc-setup.gif" alt="The welcome window: the disc is checked and verified, then what Desktop Melee is, Grab a controller with a PS4 controller as P1 and the keyboard keys, Accessibility, and You're set" width="440"></p>
 
 ## Requirements
+
+The platform tests below are from the original project. This fork has only
+been tested on macOS.
 
 - A Mac with Apple silicon. Tested on macOS 27 only. If you build the app
   yourself, it runs on the macOS of the Mac that built it; older versions and
@@ -139,9 +165,11 @@ lives in the menu bar:
 
 ## Build and run
 
+From the root of this fork on macOS, run both scripts. Packaging replaces
+any existing `/Applications/Desktop Melee.app`.
+
 ```sh
-git clone https://github.com/Mwrnk/desktop-melee.git
-cd desktop-melee
+desktop-melee/build.sh
 desktop-melee/package.sh
 ```
 
@@ -154,7 +182,7 @@ window asks for your disc, checks it, has you press a button on each
 controller, and shows how to play.
 
 **The first launch takes several minutes** ("Getting Melee ready…"): the game
-builds all of its graphics shaders once, so matches never stutter. Later
+builds all of its graphics shaders ahead of time. Later
 launches take a few seconds. Then click the stage icon in the menu bar
 and press **Start**. To start matches with Start on a controller too, turn
 on **Start starts a match** in the Match tab.
@@ -187,15 +215,11 @@ desktop-melee/run-overlay.sh path/to/melee.iso
 
 ## Before you share anything
 
-- **Never share an app from a plain `desktop-melee/package.sh`.** It copies
-  Melee's font from your disc into the app so the welcome window can use it,
-  so that app (or a zip of it) contains Nintendo's data. To make an app you
-  can hand out, run `DESKTOP_MELEE_RELEASE=1 desktop-melee/package.sh`: it
-  leaves the font out, stops if any other game file is inside, signs ad hoc
-  and writes the zip to `dist/`.
+- **Don't share a built app or zip from this fork.** The default packaging
+  script includes Melee's font if you've already cached it from your disc.
 - **Never commit game data:** no disc images, no extracted textures, no
   `DESKTOP_MELEE_DUMP` output.
-- **Bug reports:** don't attach or link disc images.
+- **Bug reports:** don't attach or link to discs or mod downloads that contain game data.
 
 ## Legal
 
@@ -207,15 +231,19 @@ This is not legal advice.
   nor melee-pc can grant a license to it. This is the same position as
   doldecomp and melee-pc.
 - **Port code and Desktop Melee (`src/pc/`, `desktop-melee/`, tools, build files) are
-  GPL-3.0-or-later.** Third-party parts keep their own licenses (MIT, zlib,
+  GPL-3.0-or-later.** This does not cover the repository as a whole. Third-party parts keep their own licenses (MIT, zlib,
   BSD, OFL).
-- No game assets are in this repository. Everything is read from your disc
-  at runtime.
+- No game assets are in this repository. Game assets come from your discs.
 - "Super Smash Bros." and "Melee" are trademarks of Nintendo.
 
 The details are in [licenses/LICENSE.md](licenses/LICENSE.md).
 
 ## Credits
+
+- [Desktop Melee](https://github.com/Mwrnk/desktop-melee) by Mwrnk, the original desktop overlay.
+- The Akaneia and ACE teams, who made the extra fighters.
+- [Melee Unlocked](https://github.com/Hero88go/melee-unlocked) and its
+  contributors, for the native fighter code used here (GPL-3.0-or-later).
 
 Desktop Melee stands on the work of:
 
@@ -229,10 +257,10 @@ Desktop Melee stands on the work of:
   [nod](https://github.com/encounter/nod) and
   [RmlUi](https://github.com/mikke89/RmlUi).
 
-## Status
+## Original project status and roadmap
 
-Version 0.1.3, a beta: [download the app](#download) or build it
-yourself. macOS, Linux and Windows.
+The notes below describe upstream Desktop Melee 0.1.3. This fork already
+includes the extra stages listed above.
 
 Works: two-player VS matches (human or CPU) on the Dock, every character and
 costume, the menu bar app, the welcome window, the notch island and

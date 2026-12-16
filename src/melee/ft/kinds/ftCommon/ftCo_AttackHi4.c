@@ -16,6 +16,7 @@
 #include <melee/ft/ftanim.h>
 #include <melee/ft/kinds/ftNess/ftnessattackhi4.h>
 #include <melee/ft/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 08CA38 */ void doEnter(Fighter_GObj* gobj);
 
@@ -38,6 +39,10 @@ bool ftCo_AttackHi4_CheckInput(Fighter_GObj* gobj)
         if (fp->item_gobj != NULL && (ftCo_80094E54(fp) || ftCo_800DF30C(fp)))
         {
             ftCo_800957F4(gobj, ftCo_MS_LightThrowHi4);
+            return true;
+        }
+        /* desktop-melee: m-ex onUSmash, an added fighter's own up smash, else the common one. */
+        if (MU_AK_KIND(fp->kind) && mu_ak_call(fp->kind, MU_AK_HOOK_USMASH, gobj)) {
             return true;
         }
         switch (fp->kind) {
@@ -71,6 +76,10 @@ bool ftCo_AttackHi4_CheckInputNoD0(HSD_GObj* gobj)
         if (fp->item_gobj != NULL && (ftCo_80094E54(fp) || ftCo_800DF30C(fp)))
         {
             ftCo_800957F4(gobj, ftCo_MS_LightThrowHi4);
+            return true;
+        }
+        /* desktop-melee: m-ex onUSmash, an added fighter's own up smash, else the common one. */
+        if (MU_AK_KIND(fp->kind) && mu_ak_call(fp->kind, MU_AK_HOOK_USMASH, gobj)) {
             return true;
         }
         switch (fp->kind) {

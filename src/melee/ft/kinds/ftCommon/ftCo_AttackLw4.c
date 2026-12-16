@@ -16,6 +16,7 @@
 #include <melee/ft/ftanim.h>
 #include <melee/ft/kinds/ftNess/ftnessattacklw4.h>
 #include <melee/ft/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 08CC5C */ static void doEnter(Fighter_GObj* gobj);
 
@@ -37,6 +38,10 @@ bool ftCo_AttackLw4_CheckInput(Fighter_GObj* gobj)
         if (fp->item_gobj != NULL && (ftCo_80094E54(fp) || ftCo_800DF3DC(fp)))
         {
             ftCo_800957F4(gobj, ftCo_MS_LightThrowLw4);
+            return true;
+        }
+        /* desktop-melee: m-ex onDSmash, an added fighter's own down smash, else the common one. */
+        if (MU_AK_KIND(fp->kind) && mu_ak_call(fp->kind, MU_AK_HOOK_DSMASH, gobj)) {
             return true;
         }
         switch (fp->kind) {

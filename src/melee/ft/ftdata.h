@@ -30,45 +30,47 @@
 /* 085FD4 */ struct ftData_80085FD4_ret* ftData_80085FD4(Fighter* fp,
                                                          FtMotionId msid);
 /* 086060 */ Fighter* ftData_80086060(Fighter* arg0);
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
 /* 3C0EC0 */ extern struct UnkCostumeList
-    CostumeListsForeachCharacter[Ft_Kind_Max];
+    CostumeListsForeachCharacter[FT_KIND_TABLE_MAX];
 /* 3C0FC8 */ extern struct ftData_UnkCountStruct
-    ftData_Table_Unk0[Ft_Kind_Max];
-/* 3C10D0 */ extern Event ftData_Table_Unk1[Ft_Kind_Max];
+    ftData_Table_Unk0[FT_KIND_TABLE_MAX];
+/* 3C10D0 */ extern Event ftData_Table_Unk1[FT_KIND_TABLE_MAX];
 /* 3C10D0 */ extern struct ftData_UnkCountStruct
-    ftData_UnkIntPairs[Ft_Kind_Max];
+    ftData_UnkIntPairs[FT_KIND_TABLE_MAX];
 
 /// One load  callback for every character.
-/* 3C1154 */ extern HSD_GObjEvent ftData_OnLoad[Ft_Kind_Max];
+/* 3C1154 */ extern HSD_GObjEvent ftData_OnLoad[FT_KIND_TABLE_MAX];
 
 /// One death callback for every character.-
-/* 3C11D8 */ extern HSD_GObjEvent ftData_OnDeath[Ft_Kind_Max];
+/* 3C11D8 */ extern HSD_GObjEvent ftData_OnDeath[FT_KIND_TABLE_MAX];
 
-/* 3C125C */ extern HSD_GObjEvent ftData_OnUserDataRemove[Ft_Kind_Max];
-/* 3C13E8 */ extern HSD_GObjEvent ftData_SpecialS[Ft_Kind_Max];
-/* 3C146C */ extern HSD_GObjEvent ftData_SpecialAirHi[Ft_Kind_Max];
-/* 3C14F0 */ extern HSD_GObjEvent ftData_SpecialAirLw[Ft_Kind_Max];
-/* 3C1574 */ extern HSD_GObjEvent ftData_SpecialAirS[Ft_Kind_Max];
-/* 3C15F8 */ extern HSD_GObjEvent ftData_SpecialAirN[Ft_Kind_Max];
-/* 3C167C */ extern HSD_GObjEvent ftData_SpecialN[Ft_Kind_Max];
-/* 3C1700 */ extern HSD_GObjEvent ftData_SpecialLw[Ft_Kind_Max];
-/* 3C1784 */ extern HSD_GObjEvent ftData_SpecialHi[Ft_Kind_Max];
-/* 3C1808 */ extern HSD_GObjEvent ftData_OnAbsorb[Ft_Kind_Max];
-/* 3C188C */ extern Fighter_ItemEvent ftData_OnItemPickupExt[Ft_Kind_Max];
+/* 3C125C */ extern HSD_GObjEvent ftData_OnUserDataRemove[FT_KIND_TABLE_MAX];
+/* 3C13E8 */ extern HSD_GObjEvent ftData_SpecialS[FT_KIND_TABLE_MAX];
+/* 3C146C */ extern HSD_GObjEvent ftData_SpecialAirHi[FT_KIND_TABLE_MAX];
+/* 3C14F0 */ extern HSD_GObjEvent ftData_SpecialAirLw[FT_KIND_TABLE_MAX];
+/* 3C1574 */ extern HSD_GObjEvent ftData_SpecialAirS[FT_KIND_TABLE_MAX];
+/* 3C15F8 */ extern HSD_GObjEvent ftData_SpecialAirN[FT_KIND_TABLE_MAX];
+/* 3C167C */ extern HSD_GObjEvent ftData_SpecialN[FT_KIND_TABLE_MAX];
+/* 3C1700 */ extern HSD_GObjEvent ftData_SpecialLw[FT_KIND_TABLE_MAX];
+/* 3C1784 */ extern HSD_GObjEvent ftData_SpecialHi[FT_KIND_TABLE_MAX];
+/* 3C1808 */ extern HSD_GObjEvent ftData_OnAbsorb[FT_KIND_TABLE_MAX];
+/* 3C188C */ extern Fighter_ItemEvent ftData_OnItemPickupExt[FT_KIND_TABLE_MAX];
 
 /// probably ft_OnSomething
-/* 3C1DB4 */ extern HSD_GObjEvent ftData_UnkMotionStates3[Ft_Kind_Max];
+/* 3C1DB4 */ extern HSD_GObjEvent ftData_UnkMotionStates3[FT_KIND_TABLE_MAX];
 
-/* 3C1E38 */ extern HSD_GObjEvent ftData_UnkMotionStates4[Ft_Kind_Max];
-/* 3C20CC */ extern Fighter_UnkMtxEvent ftData_UnkMtxFunc0[Ft_Kind_Max];
+/* 3C1E38 */ extern HSD_GObjEvent ftData_UnkMotionStates4[FT_KIND_TABLE_MAX];
+/* 3C20CC */ extern Fighter_UnkMtxEvent ftData_UnkMtxFunc0[FT_KIND_TABLE_MAX];
 /* 3C2150 */ extern ftData_UnkModelStruct ftData_UnkIntBoolFunc0;
-/* 3C2468 */ extern Fighter_DemoStrings* ftData_803C2468[Ft_Kind_Max];
+/* 3C2468 */ extern Fighter_DemoStrings* ftData_803C2468[FT_KIND_TABLE_MAX];
 /* 3C24EC */ extern Fighter_MotionFileStringGetter
-    ftData_803C24EC[Ft_Kind_Max];
-/* 3C2570 */ extern Fighter_UnkPtrEvent ftData_UnkDemoCallbacks0[Ft_Kind_Max];
-/* 3C26FC */ extern u8 ftData_UnkBytePerCharacter[Ft_Kind_Max];
+    ftData_803C24EC[FT_KIND_TABLE_MAX];
+/* 3C2570 */ extern Fighter_UnkPtrEvent ftData_UnkDemoCallbacks0[FT_KIND_TABLE_MAX];
+/* 3C26FC */ extern u8 ftData_UnkBytePerCharacter[FT_KIND_TABLE_MAX];
 /* 3C2800 */ extern MotionState ftData_MotionStateList[ftCo_MS_Count];
 /* 3C52A0 */ extern MotionState ftData_803C52A0[14];
-/* 4598B8 */ extern ftData* gFtDataList[Ft_Kind_Max];
+/* 4598B8 */ extern ftData* gFtDataList[FT_KIND_TABLE_MAX];
 
 #endif

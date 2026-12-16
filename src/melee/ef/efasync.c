@@ -22,6 +22,7 @@
 #include <sysdolphin/baselib/particle.h>
 #include <sysdolphin/baselib/psstructs.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 HSD_ObjAllocData efAsync_AllocData;
 
@@ -1152,7 +1153,7 @@ static char efAsync_803C0220[] = "effKirbyEmblemDataTable";
 static char efAsync_803C0238[] = "EfFeData.dat";
 static char efAsync_803C0248[] = "effEmblemDataTable";
 
-/* 3C025C */ EF_DAT_Entry efAsync_DatEntries[51] = {
+/* 3C025C */ EF_DAT_Entry efAsync_DatEntries[EF_DAT_FILE_MAX + 1] = {
     { efAsync_803BFD68, efAsync_803BFD78, NULL },
     { efAsync_803BFD8C, efAsync_803BFD9C, NULL },
     { efAsync_803BFDB0, efAsync_803BFDC0, NULL },
@@ -1209,7 +1210,7 @@ static char efAsync_803C0248[] = "effEmblemDataTable";
 void efAsync_LoadAsync(int index)
 {
     EF_DAT_Entry* entry;
-    if (index >= 50 || index < 0) {
+    if (index >= EF_DAT_FILE_MAX || index < 0) { /* desktop-melee: retail 50 */
         return;
     }
     entry = &efAsync_DatEntries[index];
@@ -1244,7 +1245,7 @@ void efAsync_LoadSync(int idx)
     void* ptcl_bank;
     void* tex_bank;
 
-    if (idx >= 50 || idx < 0) {
+    if (idx >= EF_DAT_FILE_MAX || idx < 0) { /* desktop-melee: retail 50 */
         return;
     }
     lookup = &efAsync_DatEntries[idx];
@@ -1266,8 +1267,12 @@ void efAsync_LoadSync(int idx)
     pc_net_note_io();
 #endif
     {
-        bool chk = lbArchive_80017040(NULL, lookup->ef_DAT_file, &table,
-                                      lookup->effDataTable_name, 0);
+        /* desktop-melee: keep the archive; an added fighter's effect file also carries the
+         * placement table of its effects (akaneia/common/mu_ak_effects.c). */
+        HSD_Archive* archive = NULL;
+        bool chk = lbArchive_80017040(&archive, lookup->ef_DAT_file, &table,
+                                      lookup->effDataTable_name, NULL);
+        mu_ak_effect_file_loaded(idx, archive);
         ptcl_bank = DP(void, table->ptcl_bank);
         tex_bank = DP(void, table->tex_bank);
         if (ptcl_bank != NULL || tex_bank != NULL) {
@@ -1294,6 +1299,11 @@ void efAsync_QueueProcessDeferred(HSD_GObj* gobj,
     u32 gfx_id;
     u8 spawn_kind;
 
+    /* desktop-melee: a queued effect of an Akaneia fighter (ids 5000 to 8999). */
+    if (mu_ak_effect_deferred(gobj, queued_effect)) {
+        HSD_ObjFree(&efAsync_AllocData, queued_effect);
+        return;
+    }
     spawn_kind = queued_effect->spawn_kind;
     gfx_id = queued_effect->gfx_id;
     jobj = queued_effect->jobj;

@@ -5,6 +5,7 @@
 #include "inlines.h"
 #include "it_26B1.h"
 #include "it_2725.h"
+#include "itdraw.h" /* desktop-melee */
 #include "it_279C.h"
 #include "it_3F14.h"
 #include "it_3F2F.h"
@@ -40,6 +41,7 @@
 #include <sysdolphin/baselib/gobjproc.h>
 #include <sysdolphin/baselib/gobjuserdata.h>
 #include <sysdolphin/baselib/jobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 267130 */ static void Item_80267130(HSD_GObj* gobj, SpawnItem* spawnItem);
 /* 2674AC */ static void Item_802674AC(SpawnItem* spawnItem);
@@ -285,6 +287,13 @@ void Item_80267454(HSD_GObj* gobj)
 static void Item_802674AC(SpawnItem* spawnItem)
 {
     ItemKind kind = spawnItem->kind;
+
+    /* desktop-melee: an Akaneia fighter's article is a character item (m-ex "Determine Item
+     * Type"), not a stage item with its spawn limit. */
+    if (kind > It_Kind_Kyasarin_Egg) {
+        spawnItem->hold_kind = 8;
+        return;
+    }
 
     if (kind == It_Kind_Foods) {
         spawnItem->hold_kind = ITEM_HOLD_2;
@@ -540,6 +549,20 @@ static bool Item_8026784C(Item_HoldKinds hold_kind, ItemKind _)
 void Item_80267978(HSD_GObj* gobj)
 {
     Item* item_data = gobj->user_data;
+    /* desktop-melee: an Akaneia fighter's article: its data and logic from the registry. */
+    if (item_data->kind > It_Kind_Kyasarin_Egg) {
+        if (!mu_ak_article(item_data->kind, (void**) &item_data->xC4_article_data,
+                           (void**) &item_data->xB8_itemLogicTable))
+        {
+            item_data->xC4_article_data = NULL;
+            item_data->xB8_itemLogicTable = NULL;
+            item_data->xBC_itemStateContainer = NULL;
+            HSD_ASSERTREPORT(686, 0, "missing native fighter article data\n");
+            return;
+        }
+        item_data->xBC_itemStateContainer = item_data->xB8_itemLogicTable->states;
+        return;
+    }
     if (item_data->kind < It_Kind_Kuriboh) {
         // Common items
         item_data->xC4_article_data =
@@ -947,6 +970,15 @@ static HSD_GObj* Item_8026862C(SpawnItem* spawnItem)
 
     void* user_data;
 
+    /* desktop-melee: past the retail kinds, only an Akaneia fighter's article; without one
+     * nothing is created, before the counters, the allocation and every retail per-kind table. */
+    if (spawnItem->kind > It_Kind_Kyasarin_Egg) {
+        void* article;
+        void* logic;
+        if (!mu_ak_article(spawnItem->kind, &article, &logic)) {
+            return NULL;
+        }
+    }
     if (Item_8026784C(spawnItem->hold_kind, spawnItem->kind) != false) {
         return NULL;
     }
@@ -954,7 +986,10 @@ static HSD_GObj* Item_8026862C(SpawnItem* spawnItem)
     if (gobj == NULL) {
         return NULL;
     }
-    if (spawnItem->kind < It_Kind_Section_Common_Extended_End) {
+    if (spawnItem->kind > It_Kind_Kyasarin_Egg) {
+        /* desktop-melee: an added article draws with the common item draw, as m-ex sets it. */
+        GObj_SetupGXLink(gobj, it_8026EECC, 6, 0);
+    } else if (spawnItem->kind < It_Kind_Section_Common_Extended_End) {
         // Common or item-related items
         GObj_SetupGXLink(gobj, it_803F1418[spawnItem->kind].x0_renderFunc, 6,
                          0);
@@ -976,6 +1011,11 @@ static HSD_GObj* Item_8026862C(SpawnItem* spawnItem)
     if (user_data == NULL) {
         HSD_GObjFree(gobj);
         return NULL;
+    }
+    /* desktop-melee: an added article can enter a state that sets no command script; the
+     * console then runs the reused slot's finished script (NULL). Fresh memory here: clear it. */
+    if (spawnItem->kind > It_Kind_Kyasarin_Egg) {
+        ((Item*) user_data)->x524_cmd.x8.u = NULL;
     }
     GObj_InitUserData(gobj, 6, Item_OnUserDataRemove, user_data);
     Item_80267AA8(gobj, spawnItem);
@@ -1001,11 +1041,29 @@ static HSD_GObj* Item_8026862C(SpawnItem* spawnItem)
         Item_802676F4(gobj);
         foobar2(gobj);
         foobar3(gobj);
+        if (spawnItem->kind > It_Kind_Kyasarin_Egg) {
+            /* desktop-melee: who created it, whose effect file serves the article's effects
+             * also after a reflect changes the owner (akaneia/common/mu_ak_effects.c). */
+            static int created_logged;
+            mu_ak_item_owner_set(gobj, spawnItem->x0_parent_gobj);
+            if (created_logged < 40) {
+                created_logged++;
+                OSReport("[ak] item kind %d created (hold kind %d)\n", (int) spawnItem->kind,
+                         (int) spawnItem->hold_kind);
+            }
+        }
     } else {
         HSD_GObjFree(gobj);
         return NULL;
     }
     return gobj;
+}
+
+/* desktop-melee: the creator as Akaneia fighters' code calls it (akaneia/akaneia.h): the caller's
+ * hold kind and ground or air state are kept, where the public spawners rewrite both. */
+Item_GObj* mu_ak_item_create(SpawnItem* spawnItem)
+{
+    return Item_8026862C(spawnItem);
 }
 
 /// Item spawn prefunction - spawn airborne
@@ -1165,7 +1223,6 @@ void Item_80268E5C(HSD_GObj* gobj, enum_t msid, Item_StateChangeFlags flags)
     HSD_JObj* item_jobj1_2;
 
     UNK_T new_var;
-    UNK_T new_var2;
     UNK_T new_var3;
     Item* item_data3;
     HSD_JObj* item_jobj;
@@ -1220,11 +1277,10 @@ void Item_80268E5C(HSD_GObj* gobj, enum_t msid, Item_StateChangeFlags flags)
     temp_r0 = item_data->anim_id;
 
     if (temp_r0 != -1) {
-        item_data->xD0_itemStateDesc =
-            (temp_r23 =
-                 (temp_r29 =
-                      (new_var2 = &DP(ItemStateArray, item_data->xC4_article_data->xC_itemStates)
-                                       ->x0_itemStateDesc[temp_r0])));
+        /* desktop-melee: the DAT list can exceed ItemStateArray's eight
+         * entries (Boo has 27). Resolve its first descriptor directly. */
+        temp_r29 = &DP(ItemStateDesc, item_data->xC4_article_data->xC_itemStates)[temp_r0];
+        item_data->xD0_itemStateDesc = temp_r29;
 
         temp_r23 = (new_var3 = item_data->xD0_itemStateDesc);
 
@@ -2132,6 +2188,7 @@ u32 Item_8026AE60(void)
 
 void Item_8026AE84(Item* item_data, enum_t sfx, u8 pan, u8 volume)
 {
+    sfx = mu_ak_sound_item_id(item_data, sfx); /* desktop-melee: 5000 + n of its creator's bank */
     if (sfx != 540000) {
         if (sfx != 540001) {
             item_data->xD6C =
@@ -2144,6 +2201,7 @@ void Item_8026AE84(Item* item_data, enum_t sfx, u8 pan, u8 volume)
 
 void Item_8026AF0C(Item* item_data, enum_t sfx, u8 pan, u8 volume)
 {
+    sfx = mu_ak_sound_item_id(item_data, sfx); /* desktop-melee: 5000 + n of its creator's bank */
     if (sfx != 540000) {
         if (sfx != 540001) {
             if (item_data->sfx_unk1 != SFX_NONE) {
@@ -2159,6 +2217,7 @@ void Item_8026AF0C(Item* item_data, enum_t sfx, u8 pan, u8 volume)
 
 void Item_8026AFA0(Item* item_data, enum_t sfx, u8 pan, u8 volume)
 {
+    sfx = mu_ak_sound_item_id(item_data, sfx); /* desktop-melee: 5000 + n of its creator's bank */
     if (sfx != 540000) {
         if (sfx != 540001) {
             if (item_data->sfx_unk2 != SFX_NONE) {

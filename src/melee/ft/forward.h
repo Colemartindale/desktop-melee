@@ -133,6 +133,13 @@ typedef enum FighterKind {
     /* 21 */ Ft_Kind_Max = Ft_Kind_None
 } FighterKind;
 
+/* desktop-melee: room in the per-kind tables past Ft_Kind_None for the fighters an Akaneia
+ * disc adds (desktop-melee/game/akaneia/). Only that code fills the added slots, on a verified
+ * mod disc; retail kinds index exactly what they always did. */
+#define FT_KIND_AK_BASE (Ft_Kind_Max + 1)
+#define FT_KIND_AK_SLOTS 40
+#define FT_KIND_TABLE_MAX (FT_KIND_AK_BASE + FT_KIND_AK_SLOTS)
+
 typedef enum CharacterKind {
     /* 00 */ CKind_Captain,   // Captain Falcon (Captain)
     /* 01 */ CKind_Donkey,    // Donkey Kong (Donkey)
@@ -173,6 +180,10 @@ typedef enum CharacterKind {
     /* 21 */ ChKind_None,                          // None
     /* 21 */ ChKind_Max = ChKind_None
 } CharacterKind;
+
+/* desktop-melee: character kinds of Akaneia's added fighters, past ChKind_None (ftMapping_list
+ * in pl/player.c); empty unless a verified mod disc maps them. */
+#define CK_KIND_TABLE_MAX (ChKind_Max + 1 + FT_KIND_AK_SLOTS)
 
 static MotionFlags const Ft_MF_None = 0;
 

@@ -31,6 +31,7 @@ typedef struct {
 #include "random.h"
 #include <dolphin/gx.h>
 #include <dolphin/os.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 // .data
 
@@ -166,6 +167,12 @@ void psInitDataBankLoad(int bank, const int* cmdBank, const int* texBank,
     case 0x42:
     case 0x43: {
         s32 count = BANK_WORD(cmdBank, 1);
+        /* desktop-melee: an Akaneia fighter's effect file was made from another fighter's and
+         * keeps that one's first generator id; its generators are numbered bank * 1000, as m-ex
+         * sets it (akaneia/mu_ak_fighters.c mu_ak_effect_bank). */
+        if (mu_ak_effect_bank(bank)) {
+            count = bank * 1000;
+        }
         psCmdListArray[bank] = BANK_WORD(cmdBank, 2) + count;
         ptclref_804D0E5C[bank] = (DiscU32*) cmdBank + 3 - count;
         break;

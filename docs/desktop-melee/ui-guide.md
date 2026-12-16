@@ -77,6 +77,7 @@ reads it through the bridge:
 |---|---|---|
 | Select grid icons | `desktop_melee_roster_count`, `desktop_melee_roster_entry`, `desktop_melee_roster_icon` | "Loading characters..." |
 | Portraits | `desktop_melee_portrait(ckind, costume, &w, &h)` | a person glyph |
+| Player card art | `desktop_melee_css_art(which, &w, &h)` | text tags, a pointing hand symbol and the player gradient |
 | Melee's font | `desktop_melee_font_glyph_count`, `_glyph_info`, `_glyph_alpha` | the system font |
 | The Smash emblem | `desktop_melee_named_alpha("emblem", ...)` | a stand-in drawn with shapes (`Emblem.swift`) |
 | The "Melee" logo | `desktop_melee_named_alpha("melee", ...)` | none |
@@ -135,6 +136,9 @@ Source: [`MatchTab.swift`](../../desktop-melee/ui/MatchTab.swift).
 | Pause and hide shortcut | a key with two or more modifiers | Control-Option-M | `match.pauseKey` | (the hotkey, section 12) | now |
 | Stocks | 1 to 99, steps of 1 | 4 | `match.stocks` | `desktop_melee_set_match_setup` (`stocks`) | next match |
 | Time | 0 to 99 minutes; 0 shows "None" | 7 | `match.minutes` | `desktop_melee_set_match_setup` (`time_seconds` = minutes × 60) | next match |
+| Stage | Dock, Dock Stage or six floating stages | Dock | `match.stage` | `desktop_melee_set_match_setup` (`stage`) | next match |
+| Mod disc | Off or a verified Akaneia 1.0.1 or ACE 2.0.1 image | see settings below | `modDisc.path` | `desktop_melee_platform_ui_mod_disc` | next launch |
+| Flash on L-cancel | on / off | on | `training.lcancelFlash` | `desktop_melee_set_lcancel_flash(on)` | now |
 | Items | always "Off" (not a control) | | | | |
 | Start starts a match | on / off | off | `match.startOnController` | `desktop_melee_set_start_starts_match(on)` (off while the welcome window listens for presses) | now |
 
@@ -144,10 +148,26 @@ next match."
 
 **Behaviour notes**
 
+- On macOS, **Stage → Dock** puts the fight on the real Dock. Choose
+  **Dock Stage** if your Dock is hidden or on the side. It draws Final
+  Destination in the Dock's shape at the bottom, with stocks and percents
+  on its face unless hidden.
+- For a floating stage, choose **Battlefield**, **Final Destination**,
+  **Dream Land**, **Yoshi's Story**, **Fountain of Dreams** or **Pokémon
+  Stadium**. The desktop shows through in place of the stage background.
+  On all stages you can go off screen before losing a stock. The usual
+  margins are 20% of the screen width at the sides and top and 10% below
+  ([details](how-it-works.md#95-blast-zones)).
+- **Training → Flash on L-cancel** makes a human player's fighter flash
+  white on a successful L-cancel. CPUs don't flash. You can switch it
+  off or on during a match.
+- **Mod disc** accepts one image at a time. Quit and reopen the app to
+  switch discs or return to plain Melee. Stage, Mod disc and Flash on
+  L-cancel are macOS controls.
 - `DesktopMeleeMatchSetup` holds the rules and both players. Each tab owns
   only its own fields: it reads the whole setup with
   `desktop_melee_match_setup(&setup)`, changes its fields, and writes the
-  whole setup back. The Match tab owns `stocks` and `time_seconds`.
+  whole setup back. The Match tab owns `stage`, `stocks` and `time_seconds`.
 - The shortcut recorder: click it and it shows "Press keys...". Escape keeps
   the old shortcut. A key without at least two modifiers, one of them Control,
   Option or Command, is refused with a beep, so the shortcut can never take an
@@ -181,14 +201,15 @@ or 2.
 
 **Behaviour notes**
 
-- **Which player the grid edits.** Clicking a card selects it (a pointing
-  hand marks it, and its border takes the player's colour). Clicking a tile in
+- **Which player the grid edits.** Clicking a card selects it. A pointing
+  hand and gold border mark the active card. Clicking a tile in
   the grid sets that player's character. The selection is not saved: it
   starts on P1.
 - **The grid** is Melee's select screen order, in rows of 9, 9 and 7, from
   `desktop_melee_roster_entry(i, &ckind, &costumes)`. Melee has no Sheik
   tile, so the app adds one at the end of the last row: Zelda's icon with its
-  name strip covered and relabelled "SHEIK", and Zelda's portraits. Each tile
+  name strip covered and relabelled "SHEIK", and Zelda's portraits. Added fighters follow
+  in rows of up to nine on a verified mod disc. Each tile
   shows "P1" / "P2" badges for whoever picked it. Hovering a tile plays the
   move sound.
 - **The announcer** calls out the picked character's name
@@ -201,11 +222,16 @@ or 2.
   player being edited moves to the next free costume, as Melee's select
   screen does. Costumes out of range fall back to 0 once the roster has
   loaded.
-- The card shows the character's name in Melee's font, shrunk to fit.
-
-**Mac styling:** portraits sit on a gradient in the player's colour, flush
-right (the art is cut off on its right edge); the Human/CPU switch is a
-capsule in the player's colour.
+- **Card layout.** Both appearances use a dark card. The header pairs the
+  player tag with the HMN/CPU switch. The inactive tag is dimmed.
+  Each 163 by 324 pt card has a 155 by 203 pt portrait window with a rounded
+  inner outline on the player's color. Scale the full 136 by 188 image to
+  the window width and align it to the top, keeping transparent margins.
+  The black, silver-bordered name plate overlaps the art, leaving the top
+  172 pt (80%) visible above it. Fit the name on one line in Melee's font.
+  Only costume swatches trim excess transparent space on the left.
+  A gold outline marks the selected costume. The level row
+  stays visible but dimmed and disabled for a human player.
 
 ## 6. Controls tab
 
@@ -294,7 +320,7 @@ Source: [`DisplayTab.swift`](../../desktop-melee/ui/DisplayTab.swift).
 **Behaviour notes**
 
 - **Fighter size**: 100% is 490 Melee units across the screen; bigger means
-  fewer units, so bigger fighters. The screen edges are the blastzones at any
+  fewer units, so bigger fighters. Blast zones stay just past the screen edges at any
   size, so bigger fighters are KO'd sooner, and the note says so. When
   `DESKTOP_MELEE_SCALE` is set, `desktop_melee_fighter_size_locked()` is true:
   the slider is disabled and the note reads "Set by DESKTOP_MELEE_SCALE in the
@@ -352,9 +378,9 @@ Closing it quits the game (`choose_disc` returns NULL). The overlay is hidden
 meanwhile (`desktop_melee_platform_overlay_set_hidden(true)`), so the whole
 desktop stays the player's.
 
-1. **Welcome.** "Desktop Melee", a line saying what it is (your Dock is the
-   stage, the screen edges are the blast zones), a drawing of a desktop
-   showing that, and a "Get started" button.
+1. **Welcome.** "Desktop Melee", a desktop drawing and a "Get started" button.
+   The welcome text describes the edges as blast zones. In play, the
+   boundaries sit beyond the edges (section 4).
 2. **Your disc.** Title "Bring your own Melee"; a line explaining that
    Desktop Melee includes the game's code but none of Nintendo's data. A drop
    target ("Drop your disc image here", "Melee USA 1.02: .iso .gcm .ciso
@@ -469,7 +495,8 @@ macOS (`defaults read desktop-melee`):
 
 | Key | Type | Default | Tab |
 |---|---|---|---|
-| `players.p1.ckind`, `players.p2.ckind` | int, 0x00 to 0x19 | 2 (Fox) | Players |
+| `players.p1.ckind`, `players.p2.ckind` | int, 0x00 to 0x19 or 0x22 to 0x49 for added fighters | 2 (Fox) | Players |
+| `players.p1.added`, `players.p2.added` | added fighter name for matching across discs | none | Players |
 | `players.p1.costume`, `players.p2.costume` | int | 0, 1 | Players |
 | `players.p1.cpu`, `players.p2.cpu` | bool | false | Players |
 | `players.p1.level`, `players.p2.level` | int, 1 to 9 | 9 | Players |
@@ -482,10 +509,13 @@ macOS (`defaults read desktop-melee`):
 | `display.tags` | bool | true | Display |
 | `display.hud` | `"island"`, `"bottom"` or `"hidden"` | `"island"` | Display |
 | `display.screen` | string; `""` = the primary | `""` | Display |
+| `match.stage` | 0 for Dock, 0x120 for Dock Stage, otherwise a listed stage ID | 0 | Match |
+| `training.lcancelFlash` | bool | true | Match |
 | `match.stocks` | int, 1 to 99 | 4 | Match |
 | `match.minutes` | int, 0 to 99; 0 = no limit | 7 | Match |
 | `match.startOnController` | bool | false | Match |
 | `match.pauseKey` | `{key, mods, label}`: a macOS key code and Carbon modifiers | Control-Option-M | Match |
+| `modDisc.path` | string: a mod disc that passed the check; empty = Off; absent = the first disc in `~/Library/Application Support/Desktop Melee/mod-discs/`, ACE first | none | Match (applies at the next launch) |
 | `sound.menu` | bool | true | Sound |
 | `onboarding.done` | bool | false | welcome window |
 | `disc.verified` | `{path, size, mtime}` | none | welcome window |
@@ -590,7 +620,9 @@ window will change `desktop_melee_settings()`, call the setter and
 of range is clamped, and unknown keys are logged and ignored.
 `match.pauseKey` is a portable string such as `ctrl+alt+M`, and
 `disc.verified` is three keys: `disc.verified.path`, `.size` and `.mtime`
-(seconds). `desktop-melee/tests/settings_file_test.c` tests the parser and
+(seconds). `modDisc.path` is read at launch by `desktop_melee_platform_ui_mod_disc`; the
+settings window has no Mod disc control yet (macOS: `desktop-melee/ui/ModDisc.swift`, which
+uses `desktop_melee_mod_disc_check_start` and `desktop_melee_mod_disc_remember`). `desktop-melee/tests/settings_file_test.c` tests the parser and
 writer (`ninja -C build/linux desktop_melee_settings_test`).
 
 macOS could move to the same file later, leaving UserDefaults for the

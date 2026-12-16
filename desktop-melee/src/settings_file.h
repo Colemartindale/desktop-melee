@@ -36,6 +36,7 @@ typedef struct DesktopMeleeSettings {
     char disc_path[1024];                       /* disc.verified.path; "" = none */
     long long disc_size;                        /* disc.verified.size */
     long long disc_mtime;                       /* disc.verified.mtime */
+    char mod_disc_path[1024];                   /* modDisc.path; "" = off */
 } DesktopMeleeSettings;
 
 /* The defaults of ui-guide.md section 13, which match desktop_melee.c's. */

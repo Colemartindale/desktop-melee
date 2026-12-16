@@ -102,6 +102,13 @@ void desktop_melee_platform_screen_geometry(
 bool desktop_melee_platform_dock_frame(
     float screen_w, float screen_h, float* left, float* right, float* top, bool* exact);
 
+/* The Dock's length (along its icons) and thickness in points, wherever it
+ * is (bottom, a side, hidden), for the Dock Stage, which is built to its
+ * shape. False when unknown.
+ *   macOS: the Accessibility API, else an estimate from its settings.
+ *   Skeletons: false. */
+bool desktop_melee_platform_dock_shape(float* length, float* thickness);
+
 /* The notch (camera housing) at the top of the overlay's screen, where the
  * island showing stocks and percents goes: P1's run leftwards from *left,
  * P2's rightwards from *right, each desktop_melee_island_side(*height)
@@ -167,6 +174,14 @@ void desktop_melee_platform_ui_loading_end(void);
  *   the check (desktop-melee/ui/DiscMemory.swift).
  *   Skeletons: the candidate if it passes the check, run on the spot. */
 const char* desktop_melee_platform_ui_choose_disc(const char* candidate);
+
+/* The optional mod disc the player chose in the settings (the Match tab's Mod disc), or NULL
+ * or "" for none. Asked once, after the 1.02 disc is open; desktop_melee.c checks it
+ * strictly (disc_check.h) before the game reads it, and DESKTOP_MELEE_MOD_DISC in the
+ * environment overrides it. A change applies the next time the game starts.
+ *   macOS: the modDisc.path default (desktop-melee/ui/ModDisc.swift).
+ *   Skeletons: settings.cfg's modDisc.path (settings_file.h); no control sets it yet. */
+const char* desktop_melee_platform_ui_mod_disc(void);
 
 /* The game has decoded the roster, portraits and font from the disc
  * (desktop-melee/src/assets.c): the UI may draw them now.

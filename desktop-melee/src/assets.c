@@ -11,6 +11,7 @@
 
 #include "gctex.h"
 #include "desktop_melee.h"
+#include "../ui/bridge/desktop_melee_bridge.h"
 
 #define DUMP_SEEN_MAX 4096
 static const void* s_seen[DUMP_SEEN_MAX];
@@ -59,14 +60,16 @@ void desktop_melee_asset_found(const char* tag, int index, const struct GcTextur
 
 /* ---- the character roster, decoded once at boot --------------------------- */
 
-#define DESKTOP_MELEE_CKIND_MAX 32
+/* Character kinds: the retail ones, then a mod disc's added ones (ChKind_None + 1 + n, n < 40). */
+#define DESKTOP_MELEE_CKIND_MAX 80
 
 static struct {
     int ckind;
     int costumes;
     uint8_t* icon;
     int icon_w, icon_h;
-} s_roster[DESKTOP_MELEE_ROSTER_SIZE];
+    char name[32];
+} s_roster[DESKTOP_MELEE_ROSTER_MAX];
 static int s_roster_n;
 
 static struct {
@@ -74,8 +77,19 @@ static struct {
     int w, h;
 } s_portraits[DESKTOP_MELEE_CKIND_MAX][DESKTOP_MELEE_MAX_COSTUMES];
 
+/* RGBA images of `n` pixels that look the same: a pixel both leave fully transparent matches
+ * whatever its colour (two copies of one icon can differ there). */
+static bool same_pixels(const uint8_t* a, const uint8_t* b, int n) {
+    for (int p = 0; p < n; p++, a += 4, b += 4) {
+        if (!(a[3] == 0 && b[3] == 0) && memcmp(a, b, 4) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void desktop_melee_asset_roster(int i, int ckind, int costumes, const struct GcTexture* icon) {
-    if (i < 0 || i >= DESKTOP_MELEE_ROSTER_SIZE) {
+    if (i < 0 || i >= DESKTOP_MELEE_ROSTER_MAX) {
         return;
     }
     s_roster[i].ckind = ckind;
@@ -84,11 +98,35 @@ void desktop_melee_asset_roster(int i, int ckind, int costumes, const struct GcT
     s_roster[i].icon = icon->data != NULL ? gctex_decode(icon) : NULL;
     s_roster[i].icon_w = icon->width;
     s_roster[i].icon_h = icon->height;
+    /* A mod disc can give an added fighter a retail fighter's icon as a placeholder (ACE 2.0.1's
+     * Sonic BM has Mario's, which the disc's own select grid never shows). Such a tile would show
+     * the wrong fighter, so it gets no icon and the Players tab draws it from its portrait. */
+    if (i >= DESKTOP_MELEE_ROSTER_SIZE && s_roster[i].icon != NULL) {
+        for (int j = 0; j < DESKTOP_MELEE_ROSTER_SIZE && j < s_roster_n; j++) {
+            if (s_roster[j].icon != NULL && s_roster[j].icon_w == icon->width &&
+                s_roster[j].icon_h == icon->height &&
+                same_pixels(s_roster[j].icon, s_roster[i].icon, icon->width * icon->height))
+            {
+                SDL_Log("desktop-melee: roster %d (character kind %d) has roster %d's icon; "
+                        "drawn from its portrait",
+                    i, ckind, j);
+                free(s_roster[i].icon);
+                s_roster[i].icon = NULL;
+                break;
+            }
+        }
+    }
     char name[64];
     snprintf(name, sizeof name, "roster_%02d_ck%02d", i, ckind);
     dump_named(name, s_roster[i].icon, icon->width, icon->height);
     if (i + 1 > s_roster_n) {
         s_roster_n = i + 1;
+    }
+}
+
+void desktop_melee_asset_roster_name(int i, const char* name) {
+    if (i >= DESKTOP_MELEE_ROSTER_SIZE && i < DESKTOP_MELEE_ROSTER_MAX && name != NULL) {
+        snprintf(s_roster[i].name, sizeof s_roster[i].name, "%s", name);
     }
 }
 
@@ -132,6 +170,13 @@ bool desktop_melee_roster_entry(int i, int* ckind, int* costumes) {
     return true;
 }
 
+const char* desktop_melee_roster_name(int i) {
+    if (i < DESKTOP_MELEE_ROSTER_SIZE || i >= s_roster_n || s_roster[i].name[0] == '\0') {
+        return NULL;
+    }
+    return s_roster[i].name;
+}
+
 const uint8_t* desktop_melee_roster_icon(int i, int* w, int* h) {
     if (i < 0 || i >= s_roster_n || s_roster[i].icon == NULL) {
         return NULL;
@@ -150,6 +195,50 @@ const uint8_t* desktop_melee_portrait(int ckind, int costume, int* w, int* h) {
     *w = s_portraits[ckind][costume].w;
     *h = s_portraits[ckind][costume].h;
     return s_portraits[ckind][costume].rgba;
+}
+
+/* Select-screen pieces, same storage as the portraits. The sizes are the bridge comments: a
+ * disc whose texture at that tag is a different size leaves the slot empty. */
+static struct {
+    uint8_t* rgba;
+    int w, h;
+} s_css[DESKTOP_MELEE_CSS_ART_COUNT];
+
+static const struct {
+    int w, h;
+} s_css_size[DESKTOP_MELEE_CSS_ART_COUNT] = {
+    {56, 16},
+    {56, 16},
+    {72, 28},
+    {72, 28},
+    {72, 96},
+    {128, 188},
+    {128, 200},
+};
+
+void desktop_melee_asset_css(int which, const struct GcTexture* tex) {
+    if (which < 0 || which >= DESKTOP_MELEE_CSS_ART_COUNT) {
+        return;
+    }
+    free(s_css[which].rgba);
+    if (tex->data == NULL || tex->width != s_css_size[which].w ||
+        tex->height != s_css_size[which].h)
+    {
+        s_css[which].rgba = NULL;
+        return;
+    }
+    s_css[which].rgba = gctex_decode(tex);
+    s_css[which].w = tex->width;
+    s_css[which].h = tex->height;
+}
+
+const uint8_t* desktop_melee_css_art(int which, int* w, int* h) {
+    if (which < 0 || which >= DESKTOP_MELEE_CSS_ART_COUNT || s_css[which].rgba == NULL) {
+        return NULL;
+    }
+    *w = s_css[which].w;
+    *h = s_css[which].h;
+    return s_css[which].rgba;
 }
 
 /* ---- Melee's text font (sislib) ------------------------------------------- */

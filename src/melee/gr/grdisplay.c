@@ -9,6 +9,7 @@
 #include <melee/lb/lbshadow.h>
 #include <sysdolphin/baselib/cobj.h>
 #include <sysdolphin/baselib/displayfunc.h>
+#include <sysdolphin/baselib/dobj.h>
 #include <sysdolphin/baselib/fog.h>
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/jobj.h>
@@ -73,6 +74,29 @@ void grDisplay_801C5B90(HSD_JObj* jobj, Mtx vmtx, u32 flags, u32 rendermode)
     }
 }
 
+#ifdef TARGET_PC
+/* desktop-melee: hides the part's background meshes
+ * (desktop_melee_background_mesh), counting from *n. */
+static void desktop_melee_hide_meshes(HSD_JObj* jobj, int map_id, int* n)
+{
+    for (; jobj != NULL; jobj = jobj->next) {
+        if (union_type_dobj(jobj)) {
+            HSD_DObj* dobj;
+            for (dobj = jobj->u.dobj; dobj != NULL; dobj = dobj->next) {
+                if (desktop_melee_background_mesh(map_id, *n)) {
+                    dobj->flags |= DOBJ_HIDDEN;
+                } else if (desktop_melee_mesh_probe()) {
+                    /* The probe's ranges change while a match runs. */
+                    dobj->flags &= ~DOBJ_HIDDEN;
+                }
+                (*n)++;
+            }
+        }
+        desktop_melee_hide_meshes(jobj->child, map_id, n);
+    }
+}
+#endif
+
 void grDisplay_801C5DB0(HSD_GObj* gobj, intptr_t code)
 {
     Ground* gp;
@@ -83,12 +107,35 @@ void grDisplay_801C5DB0(HSD_GObj* gobj, intptr_t code)
     HSD_GObj* fighter;
     u32 unused[14];
 
+    gp = GET_GROUND(gobj);
 #ifdef TARGET_PC
-    if (desktop_melee_hide_stage()) {
+    /* desktop-melee overlay: no stage on the Dock; a floating stage without
+     * its background. */
+    if (desktop_melee_hide_ground(gp->map_id)) {
         return;
     }
+    if (desktop_melee_part_has_background_meshes(gp->map_id)) {
+        int n = 0;
+        desktop_melee_hide_meshes(GET_JOBJ(gobj), gp->map_id, &n);
+        desktop_melee_part_meshes(gp->map_id, n);
+    }
+    {
+        /* desktop-melee Dock Stage: the model stretched like its collision. */
+        f32 k, c;
+        if (desktop_melee_ground_stretch(gp->map_id, &k, &c)) {
+            HSD_JObj* root = GET_JOBJ(gobj);
+            HSD_JObjSetScaleX(root, k);
+            /* Flat front to back as well: the desktop camera looks down on a
+             * stage at the bottom of the screen, and a deep top surface
+             * would put its visible edge apart from the floor's (z = 0). */
+            HSD_JObjSetScaleZ(root, 0.1f);
+            HSD_JObjSetTranslateX(root, c);
+            /* Its parts' matrices are built from the root's only when
+             * they are marked dirty too. */
+            HSD_JObjSetMtxDirtySub(root);
+        }
+    }
 #endif
-    gp = GET_GROUND(gobj);
     if (gp->x11_flags.b012 == Camera_8003108C()) {
         if (gp->x18 != NULL) {
             if (((intptr_t) gp->x18 & ~0x7FFFFFFF) == 0) {

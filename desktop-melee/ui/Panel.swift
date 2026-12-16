@@ -70,6 +70,7 @@ struct DesktopMeleePanel: View {
     @ObservedObject var players: PlayerSettings
     @ObservedObject var controls: ControlsSettings
     @ObservedObject var display: DisplaySettings
+    private let modDisc: ModDiscSettings
     @ObservedObject private var assets = GameAssets.shared
     @State private var tab: DesktopMeleeTab
     @State private var tabHeight: CGFloat = 0
@@ -92,7 +93,7 @@ struct DesktopMeleePanel: View {
 
     @ViewBuilder private var tabContent: some View {
         switch tab {
-        case .match: MatchTab(match: match)
+        case .match: MatchTab(match: match, modDisc: modDisc)
         case .players: PlayersTab(players: players, match: match)
         case .controls: ControlsTab(controls: controls, players: players, match: match)
         case .sound: SoundTab(audio: audio)
@@ -102,8 +103,9 @@ struct DesktopMeleePanel: View {
 
     init(audio: AudioSettings, match: MatchSettings, players: PlayerSettings,
          controls: ControlsSettings, display: DisplaySettings, initialTab: DesktopMeleeTab = .match,
-         scrolls: Bool = true) {
+         scrolls: Bool = true, modDisc: ModDiscSettings = .shared) {
         self.display = display
+        self.modDisc = modDisc
         self.scrolls = scrolls
         self.audio = audio
         self.match = match

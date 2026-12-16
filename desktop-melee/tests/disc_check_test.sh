@@ -33,11 +33,12 @@ PY
 
 PASS=0
 FAIL=0
+MODE= # --mod: the mod disc check (mod_check)
 # check <name> <allowed exit codes, e.g. "1 3"> <text the output must contain> <path>
 check() {
     local name="$1" codes="$2" want="$3" path="$4"
     local out code
-    out="$("${BIN}" "${path}" 2>&1)"
+    out="$("${BIN}" ${MODE} "${path}" 2>&1)"
     code=$?
     if [[ " ${codes} " == *" ${code} "* && "${out}" == *"${want}"* ]]; then
         echo "ok   ${name}: ${out}"
@@ -83,6 +84,42 @@ if [[ -n "${REAL}" && -f "${REAL}" ]]; then
 else
     echo "skip real disc: none in launcher.cfg"
 fi
+
+# The mod disc check (the Match tab's Mod disc, DESKTOP_MELEE_MOD_DISC): only a supported
+# release passes, by size and SHA-1; the 1.02 disc itself is not a mod disc.
+mod_check() {
+    MODE=--mod
+    check "mod: $1" "$2" "$3" "$4"
+    MODE=
+}
+mod_check "text file" "1" "not a USA Melee image" "${DIR}/notes.txt"
+mod_check "PAL disc" "1" "not a USA Melee image" "${DIR}/pal.iso"
+mod_check "unknown USA 1.02 image" "2" "matches no supported mod release" "${DIR}/fake.iso"
+mod_check "missing file" "1 3" "" "${DIR}/missing.iso"
+
+START=$(date +%s)
+out="$("${BIN}" --mod --cancel-after-ms 300 "${DIR}/fake.iso" 2>&1)"
+code=$?
+ELAPSED=$(( $(date +%s) - START ))
+if [[ ${code} -eq 4 && "${out}" == canceled* && ${ELAPSED} -le 2 ]]; then
+    echo "ok   mod: cancel mid-check: ${out} (${ELAPSED} s)"
+    PASS=$((PASS + 1))
+else
+    echo "FAIL mod: cancel mid-check: exit ${code} (want 4), output: ${out}, ${ELAPSED} s"
+    FAIL=$((FAIL + 1))
+fi
+
+if [[ -n "${REAL}" && -f "${REAL}" ]]; then
+    mod_check "the 1.02 disc" "2" "matches no supported mod release" "${REAL}"
+fi
+MODS="${HOME}/Library/Application Support/Desktop Melee/mod-discs"
+for release in "Akaneia 1.0.1:Akaneia-1.0.1.iso" "ACE 2.0.1:ACE-2.0.1.iso"; do
+    if [[ -f "${MODS}/${release#*:}" ]]; then
+        mod_check "${release%%:*}" "0" "verified: ${release%%:*}" "${MODS}/${release#*:}"
+    else
+        echo "skip mod: ${release%%:*}: no ${release#*:} in ${MODS}"
+    fi
+done
 
 echo "${PASS} passed, ${FAIL} failed"
 [[ ${FAIL} -eq 0 ]]

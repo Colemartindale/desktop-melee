@@ -46,3 +46,13 @@ bool desktop_melee_match_active(void);
  * (desktop_melee_platform_ui_choose_disc). NULL if they gave up. Other modes
  * get command_line_disc back. */
 const char* desktop_melee_choose_disc(const char* command_line_disc);
+/* After melee-pc's launcher opened the 1.02 disc: with a mod disc that passes
+ * desktop_melee_mod_disc_verify, the game reads its files from that disc instead. The disc
+ * is DESKTOP_MELEE_MOD_DISC when set, else (overlay mode) the player's setting
+ * (desktop_melee_platform_ui_mod_disc). The launcher, its preferences and the disc fonts
+ * keep the 1.02 disc. With neither, nothing happens. */
+void desktop_melee_mod_disc_open(void);
+/* The check's memory, shared with the settings UI: the release remembered for this exact
+ * file (path, size and modification time), else NULL; and remembering one that passed. */
+const char* desktop_melee_mod_disc_remembered(const char* path);
+void desktop_melee_mod_disc_remember(const char* path, const char* sha1);

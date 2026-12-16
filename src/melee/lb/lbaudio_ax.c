@@ -36,6 +36,8 @@
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/synth.h>
 
+#include "akaneia/akaneia.h" /* desktop-melee */
+
 /// Sound object userdata (0x48 bytes, allocated by HSD_ObjAlloc)
 typedef struct {
     /* 0x00 */ int x0;
@@ -117,11 +119,18 @@ static HSD_ObjAllocData lbl_80433710;
 static int lbl_8043373C[17];
 static int lbl_80433780[17];
 
-static int lbl_804337C4[0x38];
-static int lbl_804338A4[0x38];
-static int lbl_80433984[0x38];
-static int lbl_80433A64[0x38];
-static int lbl_80433B44[0x38];
+/* desktop-melee: the per-bank tables hold the retail 55 banks and a "none" slot; an Akaneia
+ * disc has more (78, its added fighters' from 62 on), so they have room. LB_SSM_N is the count
+ * the loader runs over: the retail 55, or the disc's own once mu_ak_sound_view read its table. */
+#define LB_SSM_CAP 128
+static int lb_ssm_n = 55;
+#define LB_SSM_N lb_ssm_n
+
+static int lbl_804337C4[LB_SSM_CAP];
+static int lbl_804338A4[LB_SSM_CAP];
+static int lbl_80433984[LB_SSM_CAP];
+static int lbl_80433A64[LB_SSM_CAP];
+static int lbl_80433B44[LB_SSM_CAP];
 
 static char cur_hps_stem[0x40] = "";
 static char cur_ssm_file[0x40] = "/audio/";
@@ -144,7 +153,7 @@ static struct lbl_803BB3C0_t {
     { 0x20, 0x100000000 }, { 0x37, 0x000000000 }, { 0x0D, 0x000002000 },
 };
 
-static s8 s32_arr_803BB5D0[0x38][4] = {
+static s8 s32_arr_803BB5D0[LB_SSM_CAP][4] = { /* desktop-melee: LB_SSM_CAP */
     { 0x01, 0x05, 0x05, 0x00 }, { 0x01, 0x05, 0x05, 0x00 },
     { 0x03, 0x00, 0x00, 0x00 }, { 0x03, 0x00, 0x00, 0x00 },
     { 0x03, 0x04, 0x04, 0x00 }, { 0x03, 0x04, 0x04, 0x00 },
@@ -258,7 +267,7 @@ static int s32_arr_803BB8D4[0x38][2] = {
     { 0x83D60, 0x83D60 }, { 0x83D60, 0x83D60 },
 };
 
-static const char* ssm_files[] = {
+static const char* ssm_files[LB_SSM_CAP] = { /* desktop-melee: LB_SSM_CAP */
     "main.ssm",     "pokemon.ssm", "nr_title.ssm", "nr_select.ssm",
     "nr_1p.ssm",    "nr_vs.ssm",   "captain.ssm",  "clink.ssm",
     "dk.ssm",       "drmario.ssm", "falco.ssm",    "fox.ssm",
@@ -314,7 +323,7 @@ static u8 unk_arr_803BC4A0[0x21][2] = {
     { 0x62, 0x62 }, { 0x62, 0x62 }, { 0x62, 0x62 }, { 0x62, 0x62 },
 };
 
-static u32 offsets_arr_803BC4E4[][2] = {
+static u32 offsets_arr_803BC4E4[LB_SSM_CAP][2] = { /* desktop-melee: LB_SSM_CAP */
     2045824, 0, 561760, 1, 153024,  0, 239264, 1, 121888, 0, 54176,  0,
     443328,  1, 298400, 0, 206368,  0, 430560, 1, 599712, 1, 573216, 1,
     487936,  0, 477600, 1, 586208,  1, 526752, 1, 328672, 1, 372992, 1,
@@ -389,6 +398,16 @@ int lbAudioAx_800230C8(int i, int* lo, int* hi)
     if (i < 0) {
         return 1;
     }
+    /* desktop-melee: a bank an Akaneia disc adds: its ids are bank * 10000 on. */
+    if (i > 55 && i < lb_ssm_n) {
+        if (lo != NULL) {
+            *lo = i * 10000;
+        }
+        if (hi != NULL) {
+            *hi = i * 10000 + 9999;
+        }
+        return 0;
+    }
     if (i >= 55) {
         return 1;
     }
@@ -404,6 +423,9 @@ int lbAudioAx_800230C8(int i, int* lo, int* hi)
 int lbAudioAx_80023130(int arg0)
 {
     int i;
+    if (arg0 >= 560000 && arg0 / 10000 < lb_ssm_n) {
+        return arg0 / 10000; /* desktop-melee: a bank an Akaneia disc adds */
+    }
     if (arg0 >= 0 && arg0 < 0x83D60) {
         for (i = 0; i < 55; i++) {
             if (s32_arr_803BB8D4[i][0] <= arg0 &&
@@ -418,6 +440,9 @@ int lbAudioAx_80023130(int arg0)
 
 int lbAudioAx_80023220(int idx)
 {
+    if (idx > 55 && idx < lb_ssm_n) {
+        return s32_arr_803BB5D0[idx][3]; /* desktop-melee: a bank an Akaneia disc adds */
+    }
     if (idx >= 0 && idx < 55) {
         return s32_arr_803BB5D0[idx][3];
     }
@@ -575,6 +600,16 @@ static int fn_80023750(int id, int vol, int pan, int track, int channel)
 
 int lbAudioAx_800237A8(int id, int vol, int pan)
 {
+    /* desktop-melee: ids of the banks an Akaneia disc adds lie past the retail "no sound" id. */
+    if (id >= 560000 && id / 10000 < lb_ssm_n) {
+        const int voice = fn_80023750(id, vol, pan, 0, 7);
+        static int logged;
+        if (logged < 12) {
+            logged++;
+            OSReport("[ak] sound: id %d started, voice %d\n", id, voice);
+        }
+        return voice;
+    }
     if (id >= 0x83D61) {
         return fn_80023750(0x83D60, 0, PAN_MID, 0, 7);
     } else {
@@ -685,7 +720,7 @@ int lbAudioAx_80023B24(int id)
 
             {
                 int k;
-                for (k = 0; k < 55; k++) {
+                for (k = 0; k < LB_SSM_N; k++) {
                     if (s32_arr_803BB5D0[k][2] != 5) {
                         lbl_804337C4[k] = -1;
                         lbl_804338A4[k] = -1;
@@ -1796,7 +1831,8 @@ HSD_GObj* lbAudioAx_800263E8(float f1, HSD_GObj* owner, int arg2, int sfx_id,
     HSD_GObj* gobj;
     SoundParams params;
 
-    if (sfx_id < 0x83D60) {
+    /* desktop-melee: or an id of a bank an Akaneia disc adds (animation script sounds). */
+    if (sfx_id < 0x83D60 || (sfx_id >= 560000 && sfx_id / 10000 < lb_ssm_n)) {
         params.owner = owner;
         params.x4 = arg2;
         params.sfx_id = sfx_id;
@@ -1904,7 +1940,7 @@ static int fn_80026650(void)
     int i;
     int priority;
     for (priority = 4; priority >= 0; priority--) {
-        for (i = 0; i < 55; i++) {
+        for (i = 0; i < LB_SSM_N; i++) {
             if (priority == s32_arr_803BB5D0[i][1] && lbl_804338A4[i] == 1 &&
                 lbl_80433984[i] == -1)
             {
@@ -1924,7 +1960,7 @@ static void fn_800267B0(void)
     }
 
     for (i = 0; i < 5; i++) {
-        for (j = 0; lbl_804D6444 < lbl_804D6448 + lbl_804D6450 && j < 55; j++)
+        for (j = 0; lbl_804D6444 < lbl_804D6448 + lbl_804D6450 && j < LB_SSM_N; j++)
         {
             if (lbl_80433984[j] != -1 && i == s32_arr_803BB5D0[j][2] &&
                 lbl_804338A4[j] == -1)
@@ -1950,7 +1986,7 @@ static void fn_800268B4(void)
     lbl_804D644C = 0;
     lbl_804D6448 = 0;
 
-    for (i = 0; i < 55; i++) {
+    for (i = 0; i < LB_SSM_N; i++) {
         int flag1, flag2;
         int flags;
 
@@ -1997,7 +2033,7 @@ static void fn_800269AC(void)
     PAD_STACK(8);
 
     if (HSD_SynthSFXGetPendingLoadCount() != 0) {
-        for (i = 0; i < 55; i++) {
+        for (i = 0; i < LB_SSM_N; i++) {
             if (s32_arr_803BB5D0[i][1] != 5 && lbl_80433A64[i] != -1 &&
                 lbl_80433984[i] == -1)
             {
@@ -2016,7 +2052,7 @@ static void fn_800269AC(void)
         if (HSD_SynthSFXGetPendingLoadCount() != 0) {
             HSD_SynthSFXWaitForLoadCompletion(lb_800195D0);
             HSD_SynthSFXUnloadBank(2);
-            for (i = 0; i < 55; i++) {
+            for (i = 0; i < LB_SSM_N; i++) {
                 if (s32_arr_803BB5D0[i][1] != 5) {
                     lbl_80433984[i] = -1;
                     lbl_80433A64[i] = -1;
@@ -2032,7 +2068,7 @@ static void fn_80026C04(int arg0, int unused)
     int slot;
 
     if (arg0 != -1) {
-        for (i = 0; i < 55; i++) {
+        for (i = 0; i < LB_SSM_N; i++) {
             if (arg0 == lbl_80433A64[i]) {
                 lbl_80433984[i] = 1;
                 lbl_804D644C -= offsets_arr_803BC4E4[i][0];
@@ -2110,11 +2146,22 @@ void lbAudioAx_80026F2C(u32 flags)
         mask += 0x0014000000000000ULL;
     }
 
-    for (i = 0; i < (int) ARRAY_SIZE(lbl_804337C4) - 1; i++) {
+    for (i = 0; i < 0x38 - 1; i++) { /* desktop-melee: the retail count; the table is wider */
         if (mask & 1) {
             lbl_804337C4[i] = -1;
         }
         mask >>= 1;
+    }
+    /* desktop-melee: the banks an Akaneia disc adds are past the 64-bit mask: the same clear by
+     * their group (1 and 2 resident, 3 menu, 4 fighter, 5 stage, 6 ending). */
+    for (i = 56; i < lb_ssm_n; i++) {
+        const int group = s32_arr_803BB5D0[i][0];
+        if (((flags & 1) && (group == 1 || group == 2)) || ((flags & 2) && group == 3) ||
+            ((flags & 4) && group == 4) || ((flags & 8) && group == 5) ||
+            ((flags & 16) && group == 6))
+        {
+            lbl_804337C4[i] = -1;
+        }
     }
 }
 
@@ -2141,7 +2188,7 @@ void lbAudioAx_8002702C(u32 flags, u64 mask)
         result += 0x14000000000000ULL;
     }
 
-    for (i = 0; i < (int) ARRAY_SIZE(lbl_804337C4) - 1; i++) {
+    for (i = 0; i < 0x38 - 1; i++) { /* desktop-melee: the retail count; the table is wider */
         if ((result & 1) && (mask & 1)) {
             lbl_804337C4[i] = 1;
         }
@@ -2153,7 +2200,7 @@ void lbAudioAx_8002702C(u32 flags, u64 mask)
 static inline void lbAudioAx_80027168_inline(void)
 {
     int i;
-    for (i = 0; i < 55; i++) {
+    for (i = 0; i < LB_SSM_N; i++) {
         if (s32_arr_803BB5D0[i][1] != 5 && lbl_80433984[i] == 2) {
             lbl_80433984[i] = 1;
         }
@@ -2178,7 +2225,7 @@ void lbAudioAx_80027168(void)
 
     lbAudioAx_80027168_inline();
 
-    for (i = count = 0; i < 55; i++) {
+    for (i = count = 0; i < LB_SSM_N; i++) {
         if (s32_arr_803BB5D0[i][1] != 5 && lbl_804337C4[i] != -1) {
             count++;
         }
@@ -2190,12 +2237,24 @@ void lbAudioAx_80027168(void)
 
     fn_800269AC();
 
-    for (i = 0; i < 55; i++) {
+    for (i = 0; i < LB_SSM_N; i++) {
         lbl_804338A4[i] = lbl_804337C4[i];
     }
 
     fn_800268B4();
     fn_800267B0();
+
+    /* desktop-melee: no room: the banks an Akaneia disc adds give way, so the retail ones load
+     * as they always did. */
+    if (lbl_804D6444 < lbl_804D6448 + lbl_804D6450 && lb_ssm_n > 56) {
+        OSReport("[ak] sound: no room for the added sound banks in this match; skipped\n");
+        for (i = 56; i < lb_ssm_n; i++) {
+            lbl_804337C4[i] = -1;
+            lbl_804338A4[i] = -1;
+        }
+        fn_800268B4();
+        fn_800267B0();
+    }
 
     if (lbl_804D6444 < lbl_804D6448 + lbl_804D6450) {
         OSReport("******** CAUTION ********\n"
@@ -2210,13 +2269,13 @@ static int fn_80027488(void)
 {
     int i;
 
-    for (i = 0; i < 55; i++) {
+    for (i = 0; i < LB_SSM_N; i++) {
         if (lbl_804338A4[i] == 1 && lbl_80433984[i] == -1) {
             return 1;
         }
     }
 
-    for (i = 0; i < 55; i++) {
+    for (i = 0; i < LB_SSM_N; i++) {
         if (lbl_804338A4[i] == 1 && lbl_80433984[i] == 1) {
             lbl_80433984[i] = 2;
         }
@@ -2268,12 +2327,106 @@ void lbAudioAx_8002785C(void)
     lbl_804D38D8 = s32_arr_803BB6B0[Stage_8022519C(stkind)][1];
     result |= lbAudioAx_80026EBC(stkind);
 
-    if (result) {
-        lbAudioAx_80026F2C(0xC);
-        lbAudioAx_8002702C(0xC, result);
-        lbAudioAx_80027168();
-        lbAudioAx_80027648();
+    {
+        /* desktop-melee: the sound banks of the Akaneia fighters in this match, asked for by
+         * bank id (they are past the 64-bit mask). None on the 1.02 disc. */
+        int ak_banks[4];
+        int ak_count = 0;
+        for (i = 0; i < 4; i++) {
+            if (Player_GetPlayerSlotType(i) != Gm_PKind_NA) {
+                const int bank = mu_ak_sound_bank(Player_GetPlayerCharacter(i));
+                if (bank > 55 && bank < lb_ssm_n) {
+                    ak_banks[ak_count++] = bank;
+                } else if (bank >= 0 && bank < 55) {
+                    result |= 1ULL << bank;
+                }
+            }
+        }
+        if (result || ak_count != 0) {
+            lbAudioAx_80026F2C(0xC);
+            lbAudioAx_8002702C(0xC, result);
+            for (i = 0; i < ak_count; i++) {
+                mu_ak_sound_request(ak_banks[i]);
+            }
+            lbAudioAx_80027168();
+            lbAudioAx_80027648();
+        }
     }
+}
+
+/* desktop-melee: the sound banks an Akaneia disc adds (akaneia/common/mu_ak_sound.c). At the
+ * mod disc's MxDt read, the rows past the retail banks take the disc's own bank table (file,
+ * sample bytes, group and priorities); the retail rows keep their own. */
+void mu_ak_sound_view(int mod_view)
+{
+    int count, i, filled = 0;
+    if (!mod_view) {
+        return;
+    }
+    count = mu_mex_ssm_count();
+    if (count > LB_SSM_CAP - 1) {
+        OSReport("[ak] sound: the disc has %d sound banks, room for %d; the rest are not loaded\n",
+                 count, LB_SSM_CAP - 1);
+        count = LB_SSM_CAP - 1;
+    }
+    for (i = 56; i < count; i++) {
+        const char* file = NULL;
+        unsigned int size = 0;
+        signed char row[4] = { 0, 0, 0, 0 };
+        if (!mu_mex_ssm_bank(i, &file, &size, row)) {
+            ssm_files[i] = NULL;
+            continue;
+        }
+        if (i >= lb_ssm_n) {
+            /* A row the loader has not seen yet: nothing requested, nothing loaded. */
+            lbl_804337C4[i] = -1;
+            lbl_804338A4[i] = -1;
+            lbl_80433984[i] = -1;
+            lbl_80433A64[i] = -1;
+        }
+        ssm_files[i] = file;
+        offsets_arr_803BC4E4[i][0] = size;
+        offsets_arr_803BC4E4[i][1] = 0;
+        s32_arr_803BB5D0[i][0] = row[0];
+        s32_arr_803BB5D0[i][1] = row[1];
+        s32_arr_803BB5D0[i][2] = row[2];
+        s32_arr_803BB5D0[i][3] = row[3];
+        filled++;
+    }
+    if (count > lb_ssm_n) {
+        lb_ssm_n = count;
+    }
+    OSReport("[ak] sound: %d banks on this disc, %d added rows filled\n", count, filled);
+}
+
+/* Asks for added bank `bank` at the next load. 0 (after a log line) when the bank has no row
+ * or its file is not on the disc. */
+int mu_ak_sound_request(int bank)
+{
+    if (bank <= 55 || bank >= lb_ssm_n || ssm_files[bank] == NULL ||
+        s32_arr_803BB5D0[bank][0] == 0)
+    {
+        OSReport("[ak] sound: bank %d has no row in the disc's bank table; not loaded\n", bank);
+        return 0;
+    }
+    strcpy(&cur_ssm_file[ssm_stem_pos], ssm_files[bank]);
+    if (DVDConvertPathToEntrynum(cur_ssm_file) < 0) {
+        OSReport("[ak] sound: bank %d file %s is not on the disc; not loaded\n", bank,
+                 cur_ssm_file);
+        return 0;
+    }
+    if (lbl_80433984[bank] == -1) {
+        OSReport("[ak] sound: bank %d load %s, %u bytes\n", bank, cur_ssm_file,
+                 (unsigned) offsets_arr_803BC4E4[bank][0]);
+    }
+    lbl_804337C4[bank] = 1;
+    return 1;
+}
+
+/* 1 when bank `bank` of an added fighter is loaded and usable. */
+int mu_ak_sound_loaded(int bank)
+{
+    return bank >= 0 && bank != 55 && bank < lb_ssm_n && lbl_80433984[bank] >= 1;
 }
 
 static char str_audio_us[0xC] = "/audio/us/";
@@ -2311,7 +2464,7 @@ void lbAudioAx_80027AB0(int id)
 
         {
             int i;
-            for (i = 0; i < 55; i++) {
+            for (i = 0; i < LB_SSM_N; i++) {
                 if (i != 0) {
                     lbl_80433A64[i] = -1;
                     lbl_804337C4[i] = -1;
@@ -2492,6 +2645,8 @@ void lbAudioAx_8002838C(void)
     ARQInit();
     AIInit(NULL);
 
+    /* desktop-melee: a mod disc's retail banks can hold more samples than this table says. */
+    desktop_melee_ak_ssm_sizes(ssm_files, offsets_arr_803BC4E4, 55);
     lbl_804D643C = offsets_arr_803BC4E4[0][0];
     lbl_804D6440 = offsets_arr_803BC4E4[0x33][0];
     lbl_804D6440 += offsets_arr_803BC4E4[1][0];
@@ -2579,7 +2734,7 @@ void lbAudioAx_80028690(void)
         strcpy(&cur_ssm_file[ssm_stem_pos], "smash2.sem");
         AXDriver_8038DA70(cur_ssm_file, lb_800195D0);
 
-        for (i = 0; i < 55; i++) {
+        for (i = 0; i < LB_SSM_N; i++) {
             if (i != 0) {
                 lbl_80433A64[i] = -1;
                 lbl_804337C4[i] = -1;

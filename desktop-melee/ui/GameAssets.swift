@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Melee's own assets for the popover, decoded from the user's disc at boot
 // (desktop-melee/src/assets.c): the text font, the character roster's face icons and
-// the per-costume portraits.
+// the per-costume portraits and select screen art.
 import AppKit
 import DesktopMeleeBridge
 import SwiftUI
@@ -22,6 +22,23 @@ enum GameImages {
 
     private static var icons: [Int: CGImage] = [:]
     private static var portraits: [Int: CGImage] = [:]
+    private static var cardArt: [Int: CGImage] = [:]
+
+    fileprivate static func resetDiscImages() {
+        icons.removeAll()
+        portraits.removeAll()
+        cardArt.removeAll()
+    }
+
+    static func cssArt(_ which: Int) -> CGImage? {
+        guard GameAssets.shared.shown else { return nil }
+        if let cached = cardArt[which] { return cached }
+        var w: Int32 = 0, h: Int32 = 0
+        guard let px = desktop_melee_css_art(Int32(which), &w, &h),
+              let image = cgImage(px, width: Int(w), height: Int(h)) else { return nil }
+        cardArt[which] = image
+        return image
+    }
 
     /// A named intensity graphic from the game ("emblem", "melee") as a
     /// template image `height` points tall, tinted like text.
@@ -98,7 +115,8 @@ enum MeleeFont {
         let image: CGImage
         let left: Int
         let right: Int
-        var advance: Int { max(1, 32 - left - right) }
+        var scaleX: CGFloat = 1
+        var advance: CGFloat { CGFloat(max(1, 32 - left - right)) * scaleX }
     }
 
     private static var glyphs: [Character: Glyph] = [:]
@@ -197,6 +215,7 @@ enum MeleeFont {
         for (ascii, typo) in aliases where glyphs[ascii] == nil {
             glyphs[ascii] = glyphs[typo]
         }
+        glyphs["-"]?.scaleX = 0.55
         loaded = !glyphs.isEmpty
     }
 
@@ -214,7 +233,7 @@ enum MeleeFont {
         var w: CGFloat = 0
         for c in text {
             if let g = glyphs[c] {
-                w += CGFloat(g.advance) * unit
+                w += g.advance * unit
             } else {
                 w += (String(c) as NSString).size(withAttributes: [.font: fallback]).width
             }
@@ -238,7 +257,7 @@ enum MeleeFont {
         var pieces: [(Glyph?, String, CGFloat)] = [] // glyph or fallback text, width
         for c in text {
             if let g = glyphs[c] {
-                pieces.append((g, "", CGFloat(g.advance) * unit))
+                pieces.append((g, "", g.advance * unit))
             } else {
                 let s = String(c)
                 let w = (s as NSString).size(withAttributes: [.font: fallback]).width
@@ -253,7 +272,8 @@ enum MeleeFont {
             for (glyph, s, w) in pieces {
                 if let g = glyph {
                     // The glyph cell starts `left` pixels before the ink.
-                    let rect = CGRect(x: x - CGFloat(g.left) * unit, y: 0, width: size, height: size)
+                    let rect = CGRect(x: x - CGFloat(g.left) * unit * g.scaleX, y: 0,
+                                      width: size * g.scaleX, height: size)
                     ctx.draw(g.image, in: rect)
                 } else {
                     (s as NSString).draw(at: NSPoint(x: x, y: size * 0.18),
@@ -360,6 +380,7 @@ final class GameAssets: ObservableObject {
     var shown: Bool { ready && !debugBeforeDisc }
 
     fileprivate func markReady() {
+        GameImages.resetDiscImages()
         ready = true
     }
 }
@@ -398,11 +419,43 @@ private func dumpSamples(to dir: String) {
     // The popover itself, rendered offscreen (no frosted background). One
     // DisplaySettings: each one re-sends the screen choice to the game.
     let dumpDisplay = DisplaySettings()
-    for tab in [DesktopMeleeTab.match, .players, .controls, .sound, .display] {
+    // On a mod disc, the Players tab once more with its added fighters picked: P1 the first in
+    // its last costume, P2 the last as a CPU.
+    let saved = PlayerSettings()
+    let added = Roster.rows().dropFirst(3).flatMap { $0 }
+    var panels: [(name: String, tab: DesktopMeleeTab, players: PlayerSettings)] =
+        [DesktopMeleeTab.match, .players, .controls, .sound, .display].map { ($0.rawValue, $0, saved) }
+    if let first = added.first, let last = added.last {
+        let p1 = saved.preview(0, first, costume: (Roster.costumes(first.ckind) ?? 1) - 1, cpu: false)
+        panels.append(("Players_added", .players, p1.preview(1, last, costume: 0, cpu: true)))
+    }
+    // The Match tab's Mod disc control in each of its states, in copies neither saved nor checked.
+    let folder = ModDiscSettings.folder?.path ?? ""
+    let modDiscs: [(String, ModDiscSettings)] = [
+        ("off", ModDiscSettings(preview: nil, path: nil, activity: .none, running: nil)),
+        ("checking", ModDiscSettings(preview: nil, path: nil, activity: .checking(
+            file: "\(folder)/Akaneia-1.0.1.iso", percent: 42), running: nil)),
+        ("akaneia", ModDiscSettings(preview: "Akaneia 1.0.1", path: "\(folder)/Akaneia-1.0.1.iso",
+                                    activity: .none, running: nil)),
+        ("ace", ModDiscSettings(preview: "ACE 2.0.1", path: "\(folder)/ACE-2.0.1.iso",
+                                activity: .none, running: "ACE 2.0.1")),
+        ("refused", ModDiscSettings(preview: nil, path: nil, activity: .refused(
+            file: "Super Smash Bros. Melee (USA).iso",
+            reason: ModDiscSettings.reason(DESKTOP_MELEE_DISC_MODIFIED)),
+            running: nil)),
+    ]
+    ModDiscSettings.shared.refresh()
+    var modDiscFor: [String: ModDiscSettings] = [:]
+    for (state, modDisc) in modDiscs {
+        panels.append(("Match_modDisc_\(state)", .match, saved))
+        modDiscFor["Match_modDisc_\(state)"] = modDisc
+    }
+    for (name, tab, players) in panels {
         let panel = DesktopMeleePanel(audio: AudioSettings(), match: MatchSettings(),
-                             players: PlayerSettings(), controls: ControlsSettings(),
+                             players: players, controls: ControlsSettings(),
                              display: dumpDisplay,
-                             initialTab: tab, scrolls: false)
+                             initialTab: tab, scrolls: false,
+                             modDisc: modDiscFor[name] ?? .shared)
             .background(Color(white: 0.16))
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: panel)
@@ -410,6 +463,6 @@ private func dumpSamples(to dir: String) {
         guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
               let rep = NSBitmapImageRep(data: tiff),
               let png = rep.representation(using: .png, properties: [:]) else { continue }
-        try? png.write(to: URL(fileURLWithPath: "\(dir)/panel_\(tab.rawValue).png"))
+        try? png.write(to: URL(fileURLWithPath: "\(dir)/panel_\(name).png"))
     }
 }

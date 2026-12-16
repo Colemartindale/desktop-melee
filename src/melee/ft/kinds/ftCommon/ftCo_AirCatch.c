@@ -25,6 +25,7 @@
 #include <melee/mp/mpcoll.h>
 #include <melee/mp/mplib.h>
 #include <sysdolphin/baselib/jobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 bool ftCo_800C3A14(Fighter_GObj* gobj)
 {
@@ -55,6 +56,18 @@ bool ftCo_800C3B10(Fighter_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     if (fp->used_tether) {
+        return false;
+    }
+    /* desktop-melee: m-ex onZair, on the same input, without the accessory and held item checks
+     * (as m-ex does). */
+    if (MU_AK_KIND(fp->kind)) {
+        if (mu_ak_hook(fp->kind, MU_AK_HOOK_ZAIR) != NULL &&
+            fp->input.held_buttons[0] & HSD_PAD_LR && fp->input.pressed_buttons & HSD_PAD_A)
+        {
+            mu_ak_call(fp->kind, MU_AK_HOOK_ZAIR, gobj);
+            fp->used_tether = true;
+            return true;
+        }
         return false;
     }
     if (fp->kind != Ft_Kind_Link && fp->kind != Ft_Kind_CLink &&

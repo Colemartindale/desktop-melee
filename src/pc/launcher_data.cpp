@@ -301,6 +301,36 @@ Verification verify_disc(
     return {VerifyState::Verified, "Verified / matches the original USA revision 2 disc."};
 }
 
+// desktop-melee: the optional mod disc (desktop-melee/src/disc_check.cpp) is checked
+// against its own published hash with the same hasher; verify_disc above is untouched.
+bool sha1_disc(const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress,
+    uint64_t& size, std::string& hex, std::string& error) {
+    progress = 0;
+    auto disc = open_disc(path);
+    Sha1Hasher hash;
+    if (!disc || !hash.ok || nod_seek(disc.get(), 0, SEEK_SET) < 0) {
+        error = disc ? "Could not start hashing the disc." : nod_error();
+        return false;
+    }
+    size = nod_disc_size(disc.get());
+    std::vector<uint8_t> buffer(1024 * 1024);
+    for (uint64_t total = 0; total < size;) {
+        auto count =
+            nod_read(disc.get(), buffer.data(), std::min<uint64_t>(buffer.size(), size - total));
+        if (cancel || count <= 0 || !hash.update(buffer.data(), count)) {
+            error = cancel ? "Canceled." : "Disc read failed: " + nod_error();
+            return false;
+        }
+        total += count;
+        progress = static_cast<unsigned>(total * 100 / size);
+    }
+    if (!hash.finish(hex)) {
+        error = "Could not finish hashing the disc.";
+        return false;
+    }
+    return true;
+}
+
 Preferences load_preferences(const std::filesystem::path& path) {
     Preferences prefs;
     std::ifstream file(path);

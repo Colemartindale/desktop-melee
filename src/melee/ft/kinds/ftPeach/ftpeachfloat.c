@@ -16,6 +16,7 @@
 #include <melee/ft/kinds/ftCommon/ftCo_FallSpecial.h>
 #include <melee/ft/kinds/ftCommon/ftCo_SpecialAir.h>
 #include <melee/ft/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 bool ftPe_Float_CheckContinueInput(Fighter* fp)
 {
@@ -34,6 +35,11 @@ bool ftPe_8011BA54(HSD_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     bool float_input = checkStartFloatInput(gobj);
+    /* desktop-melee: m-ex onFloat, an added fighter's own float on Peach's input. */
+    if (MU_AK_KIND(fp->kind)) {
+        bool (*enter)(HSD_GObj*, int) = mu_ak_hook(fp->kind, MU_AK_HOOK_FLOAT);
+        return float_input && enter != NULL && enter(gobj, true);
+    }
     if (fp->kind == Ft_Kind_Peach && fp->u.pe.has_float && float_input) {
         ftPe_8011BB6C(gobj, true);
         return true;
@@ -44,6 +50,12 @@ bool ftPe_8011BA54(HSD_GObj* gobj)
 bool ftPe_8011BAD8(HSD_GObj* gobj)
 {
     Fighter* fp = GET_FIGHTER(gobj);
+    /* desktop-melee: m-ex onFloat (as above). */
+    if (MU_AK_KIND(fp->kind)) {
+        bool (*enter)(HSD_GObj*, int) = mu_ak_hook(fp->kind, MU_AK_HOOK_FLOAT);
+        return fp->self_vel.y <= 0 && ftPe_Float_CheckContinueInput(fp) && enter != NULL &&
+               enter(gobj, true);
+    }
     if (fp->kind == Ft_Kind_Peach) {
         if (fp->self_vel.y <= 0 && fp->u.pe.has_float) {
             if (ftPe_Float_CheckContinueInput(fp)) {

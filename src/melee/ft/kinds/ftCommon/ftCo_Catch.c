@@ -10,6 +10,7 @@
 #include <melee/ft/ft_0892.h>
 #include <melee/ft/ftcommon.h>
 #include <melee/ft/inlines.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 0D8BFC */ static void fn_800D8BFC(Fighter_GObj* arg0);
 
@@ -113,6 +114,8 @@ void ftCo_800D8C54(Fighter_GObj* gobj, FtMotionId msid)
     fp->mv.co.catch_.x0 = 0.0F;
     Fighter_ChangeMotionState(gobj, msid, Ft_MF_None, 0.0F, 1.0F, 0.0F, NULL);
     ftCommon_8007E2D0(fp, 1, fn_800D9CE8, fn_800D8BFC, fn_800DAADC);
+    /* desktop-melee: m-ex OnCatch, after entering Catch or CatchDash. */
+    mu_ak_call(fp->kind, MU_AK_HOOK_CATCH, gobj);
 }
 
 void ftCo_Catch_Anim(Fighter_GObj* gobj)

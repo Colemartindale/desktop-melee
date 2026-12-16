@@ -49,6 +49,9 @@
 #include <melee/mp/types.h>
 #include <melee/pl/player.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
+/* desktop-melee: PlCo.dat's CPU tables keep the disc's fighter order; an Akaneia disc puts its
+ * added fighters before the special ones (MU_AK_CPU_KIND, akaneia.h). */
 
 /* 09D044 */ static void ftCo_800A0148(Fighter*);
 /* 09D06C */ static void ftCo_800AC7D4(Fighter*);
@@ -1092,7 +1095,7 @@ void ftCo_800A20A0(Fighter* fp)
         Fighter* other_fp = data->x44;
 
         if (ftCo_800A1AB4(fp, other_fp) <
-            2.0f * DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v)
+            2.0f * DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v)
         {
             data->xF8_b6 = true;
         } else {
@@ -6777,7 +6780,7 @@ static inline void ftCo_CpuUpdateTargetDistance(Fighter* fp)
     } else {
         if ((data->x44 != NULL) && (fp->ground_or_air == GA_Ground)) {
             if (ftCo_800A1AB4(fp, data->x44) <
-                DP(DiscF32, Fighter_804D64FC->x20)[fp->kind].v)
+                DP(DiscF32, Fighter_804D64FC->x20)[MU_AK_CPU_KIND(fp->kind)].v)
             {
                 data->xF8_b6 = true;
             } else {
@@ -8583,6 +8586,23 @@ void ftCo_800B3900(Fighter_GObj* gobj)
     ftCo_800B2790(fp);
     ftCo_800B3E04(fp);
     ftCo_800B0AF4(fp);
+    fp->cpu.x7C += 1;
+}
+
+/* desktop-melee: m-ex's copy of the step above, for an Akaneia fighter with its own CPU code
+ * (desktop-melee/game/akaneia/akaneia.h): its decision code runs after the floor checks, and the
+ * Ice Climbers partner sync is left out, as on the disc. */
+void mu_ak_cpu_process(Fighter_GObj* gobj, void (*custom)(Fighter* fp))
+{
+    Fighter* fp = GET_FIGHTER(gobj);
+
+    ftCo_800B33B0(fp);
+    ftCo_800B2AFC(fp);
+    if (custom != NULL) {
+        custom(fp);
+    }
+    ftCo_800B2790(fp);
+    ftCo_800B3E04(fp);
     fp->cpu.x7C += 1;
 }
 

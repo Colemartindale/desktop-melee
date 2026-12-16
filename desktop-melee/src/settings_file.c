@@ -87,9 +87,11 @@ static bool parse_entry(DesktopMeleeSettings* s, const char* key, const char* va
     if (player_key(key, "players.p", &player, &field)) {
         DesktopMeleePlayerSetup* p = &s->match.players[player];
         if (strcmp(field, "ckind") == 0 && parse_long(value, &n)) {
-            p->ckind = clamp_int(n, 0x00, 0x19);
+            /* A mod disc's added fighters (0x22 up) are kept; with a disc that lacks one, the
+             * match plays Fox (gmdesktopmelee.c). */
+            p->ckind = n >= 0x22 && n < 0x22 + 40 ? (int)n : clamp_int(n, 0x00, 0x19);
         } else if (strcmp(field, "costume") == 0 && parse_long(value, &n)) {
-            p->costume = clamp_int(n, 0, 5);
+            p->costume = clamp_int(n, 0, DESKTOP_MELEE_MAX_COSTUMES - 1);
         } else if (strcmp(field, "cpu") == 0 && parse_bool(value, &b)) {
             p->cpu = b ? 1 : 0;
         } else if (strcmp(field, "level") == 0 && parse_long(value, &n)) {
@@ -171,6 +173,8 @@ static bool parse_entry(DesktopMeleeSettings* s, const char* key, const char* va
         s->disc_size = n;
     } else if (strcmp(key, "disc.verified.mtime") == 0 && parse_long(value, &n)) {
         s->disc_mtime = n;
+    } else if (strcmp(key, "modDisc.path") == 0) {
+        snprintf(s->mod_disc_path, sizeof s->mod_disc_path, "%s", value);
     } else {
         return false;
     }
@@ -274,6 +278,9 @@ size_t desktop_melee_settings_format(const DesktopMeleeSettings* s, char* out, s
         EMIT("disc.verified.path = %s\n", s->disc_path);
         EMIT("disc.verified.size = %lld\n", s->disc_size);
         EMIT("disc.verified.mtime = %lld\n", s->disc_mtime);
+    }
+    if (s->mod_disc_path[0] != '\0') {
+        EMIT("modDisc.path = %s\n", s->mod_disc_path);
     }
 #undef EMIT
     if (!fits) {

@@ -1,6 +1,7 @@
 #include "fighter.h"
 
 #include <math.h>
+#include <string.h> /* desktop-melee */
 #include <placeholder.h>
 
 #include "ft_07C1.h"
@@ -95,9 +96,12 @@
 #ifdef TARGET_PC
 #include "pc/slp.h"
 #include "desktop_melee_game.h"
+#include "akaneia/akaneia.h" /* desktop-melee */
 #endif
 
-extern MotionState* ftData_CharacterStateTables[Ft_Kind_Max];
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
+extern MotionState* ftData_CharacterStateTables[FT_KIND_TABLE_MAX];
 
 /// ==== fighter.c variables ====
 /// =============================
@@ -185,8 +189,9 @@ void Fighter_LoadCommonData(void)
 {
     /* ftLoadCommonData is an on-disc array of 23 pointer slots. */
     DiscU32* pData;
-    lbArchive_LoadSymbols("PlCo.dat", (void**) &pData, "ftLoadCommonData",
-                          NULL);
+    /* desktop-melee: the archive bounds the CPU tables' lists (MU_AK_CPU_LIST, akaneia.h). */
+    desktop_melee_ak_plco_archive(lbArchive_LoadSymbols(
+        "PlCo.dat", (void**) &pData, "ftLoadCommonData", NULL));
 
     // copy 23 4-byte chunks from pData to p_ftCommonData in reverse order,
     // equivalent to this: for(i=0; i<23; i++)
@@ -215,6 +220,8 @@ void Fighter_LoadCommonData(void)
     Fighter_804D6504 = DP(void, pData[20].v);
     gCrowdConfig = DP(void, pData[21].v);
     Fighter_804D64FC = DP(void, pData[22].v);
+    /* desktop-melee: an Akaneia PlCo.dat shifts the special fighters behind its added ones. */
+    desktop_melee_ak_plco(&ftPartsTable, &Fighter_804D6540);
 }
 
 void Fighter_UpdateModelScale(Fighter_GObj* gobj)
@@ -867,6 +874,12 @@ Fighter_GObj* Fighter_Create(struct plAllocInfo* input)
      */
     fp = HSD_ObjAlloc(&fighter_alloc_data);
     fp->dat_attrs_backup = HSD_ObjAlloc(&fighter_dat_attrs_alloc_data);
+    /* desktop-melee: an Akaneia fighter copies its own (shorter) attribute block here and the
+     * retail code it borrows reads past it; zero the uncleared buffer so those reads do not
+     * depend on what the memory held. */
+    if (MU_AK_KIND(input->internal_id) && fp->dat_attrs_backup != NULL) {
+        memset(fp->dat_attrs_backup, 0, 0x424);
+    }
     GObj_InitUserData(gobj, 4U, &Fighter_Unload_8006DABC, fp);
     ftData_8008572C(input->internal_id);
     Fighter_UnkInitLoad_80068914(gobj, input);
@@ -1127,6 +1140,10 @@ void Fighter_ChangeMotionState(Fighter_GObj* gobj, FtMotionId msid,
     }
 
     if (fp->ground_or_air == GA_Ground) {
+        /* desktop-melee: m-ex onLanding, in place of the Peach float reset. */
+        if (MU_AK_KIND(fp->kind)) {
+            mu_ak_call(fp->kind, MU_AK_HOOK_LANDING, gobj);
+        }
         if (fp->kind == Ft_Kind_Peach) {
             fp->u.pe.has_float = true;
         }
@@ -1261,6 +1278,7 @@ void Fighter_ChangeMotionState(Fighter_GObj* gobj, FtMotionId msid,
                 unk_byte_ptr = &fp->x28[fp->anim_id];
             }
             fp->x594.x594_s32 = unk_struct_x18->x10_animCurrFlags;
+            fp->mu_anim_owner = arg3 != NULL; /* desktop-melee: ft/ftanim.c, Akaneia fighters */
             ftCo_8009E7B4(fp, unk_byte_ptr);
             if ((flags & Ft_MF_SkipAnim) == 0) {
                 if (arg3 != NULL) {

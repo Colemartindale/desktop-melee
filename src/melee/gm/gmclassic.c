@@ -13,6 +13,7 @@
 #include <melee/lb/lbaudio_ax.h>
 #include <melee/lb/lbdvd.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 extern UNK_T gmClassic_80470708[];
 extern DebugGameOverData gmClassic_80470850;
@@ -995,6 +996,10 @@ void gmClassic_801B3B40(GameModeState* arg0)
     }
 
     if (entry->x1 == 0x80 && entry->x2 == 1) {
+        /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+        if (MU_AK_CKIND(asd->x0.x0.ckind)) {
+            return;
+        }
         char_id = gm_CKindToSelKind((u8) asd->x0.x0.ckind);
         time_ptr = gmMainLib_8015D438(char_id);
         best_ptr = gmMainLib_8015D450(char_id);

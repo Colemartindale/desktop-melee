@@ -107,6 +107,10 @@ typedef struct EF_DAT_Entry {
 } EF_DAT_Entry;                        /* size = 0xC */
 ASSERT_SIZE(EF_DAT_Entry, 0xC);
 
+/* desktop-melee: the loadable entries of efAsync_DatEntries (one more ends the table). Retail
+ * fills 50; an Akaneia disc's added fighters take entries past them (akaneia/mu_ak_fighters.c). */
+#define EF_DAT_FILE_MAX 64
+
 
 struct EF_QueuedEffect_ObjAlloc {
     char pad_0[0x24];

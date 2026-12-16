@@ -8,6 +8,7 @@
 #include <melee/gm/gm_1601.h>
 #include <melee/lb/lb_013B.h>
 #include <melee/pl/player.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 #ifdef MUST_MATCH
 #pragma force_active on
@@ -177,6 +178,19 @@ void ftCo_800C0200(Fighter* fp, int arg1)
         return;
     }
     if (Fighter_804D653C[arg1].unk5 != 0) {
+        /* desktop-melee: for an added fighter, the console's inlined copy of ftCo_800C0134,
+         * which reads the retail table m-ex left unpatched (mu_ak_colanim_reset_inline_event). */
+        if (MU_AK_KIND(fp->kind)) {
+            HSD_GObjEvent event = mu_ak_colanim_reset_inline_event(fp->kind);
+            lb_80014498(&fp->x488);
+            if (event != NULL) {
+                event(fp->gobj);
+            }
+            if (ftCo_800C53E4(fp) != 0) {
+                ftCo_800BFFD0(fp, 0x6A, 0);
+            }
+            return;
+        }
         ftCo_800C0134(fp);
     } else {
         resetColAnimX408(fp);

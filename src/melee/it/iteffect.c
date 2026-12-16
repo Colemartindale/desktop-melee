@@ -10,6 +10,7 @@
 #include <melee/lb/lbarchive.h>
 #include <melee/lb/lblanguage.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 void it_8027870C(s32 arg0)
 {
@@ -167,6 +168,12 @@ void it_80278800(Item_GObj* item_gobj, s32 ef_id, s32 arg2, Vec3* arg3,
     sp74 = *arg3;
     it_80278800_rand_vec(&sp74, arg4);
     lb_8000B1CC(it_80272CC0(item_gobj, arg2), &sp74, &sp68);
+    /* desktop-melee: an effect of the Akaneia fighter that created this item (5000 to 8999). */
+    if (ef_id >= 5000 && ef_id < 9000 &&
+        mu_ak_effect_item_script(item_gobj, ef_id, it_80272CC0(item_gobj, arg2), &sp74))
+    {
+        return;
+    }
     if (ef_id < 0x250) {
         if (arg5 == 1) {
             efSync_Spawn(ef_id, item_gobj, &sp68);

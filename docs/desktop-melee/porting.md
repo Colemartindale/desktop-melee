@@ -51,7 +51,7 @@ composition, section 4), the game runs with fallbacks:
   into a normal one once it knows). The game runs in a normal, resizable
   window, with the fighters on a plain background.
 - **The floor is near the window's bottom edge**, 15% of the window's height
-  up, since the bottom edge is the bottom blastzone. The window is measured
+  up. The bottom blast zone sits below the window. The window is measured
   once, at startup: resize it and the camera and blastzones keep the old size
   until a port watches `SDL_EVENT_WINDOW_RESIZED` and calls
   `desktop_melee_relayout()`.
@@ -122,7 +122,7 @@ swap chain on a composition visual` on Windows (or, on Linux, the overlay's
 own lines), the disc check, then the idle scene, which draws nothing. Start a
 match from the tray icon, or with Start on a controller.
 
-Useful environment variables, from `desktop_melee.c` and the platform file:
+Environment variables for the game, macOS UI and scripts:
 
 | Variable | Effect |
 |---|---|
@@ -130,8 +130,20 @@ Useful environment variables, from `desktop_melee.c` and the platform file:
 | `DESKTOP_MELEE_SCALE=<units>` | fighter size, as Melee units across the screen (490 is 100%) |
 | `DESKTOP_MELEE_TRACE=1` | once-a-second trace lines the tests read (needs the platform's timer, see section 8) |
 | `DESKTOP_MELEE_INPUT_TRACE=1` | logs tap jumps and remapped buttons |
-| `DESKTOP_MELEE_DUMP=<dir>` | writes every texture found on the disc as a PNG. **Never commit these.** |
-| `DESKTOP_MELEE_WELCOME=1` | Linux: opens the welcome window as on a first run; `=disc` opens it on the disc step |
+| `DESKTOP_MELEE_DUMP=<dir>` | Save collected textures and UI samples as PNGs outside the repository. **Never commit these.** |
+| `DESKTOP_MELEE_STAGE_PARTS=0,4,5` | Draw only the listed stage part IDs instead of using the normal background filters. Dock stays invisible. Use `@path` for a file reread once a second. |
+| `DESKTOP_MELEE_HIDE_MESHES="3 10 15 20 22"` | Override the mesh filters. The first number is the part ID, followed by start/end pairs. This hides meshes 10 through 14 and 20 through 21 in part 3. Also accepts `@path`, reread once a second. |
+| `DESKTOP_MELEE_LOG=<path>` | Send the app's output and errors here when using `run-overlay.sh`. |
+| `DESKTOP_MELEE_DUMP_SYSTEM_FONT=1` | Use the system font for macOS welcome samples before disc setup in a dump. |
+| `DESKTOP_MELEE_REDUCE_MOTION=1` | Preview the macOS welcome window with reduced motion. |
+| `DESKTOP_MELEE_WELCOME=debug` | On macOS, boot normally and open the welcome debug window. |
+| `DESKTOP_MELEE_WELCOME_STEP=3` | Start that debug window at step 1 through 5. Step 3 is controllers. |
+| `DESKTOP_MELEE_INSTALL=0` | Keep the packaged Mac app in `build/macos` without replacing the installed copy. |
+| `DESKTOP_MELEE_SIGN=<identity>` | Choose the signing identity for a normal macOS package. |
+| `DESKTOP_MELEE_RELEASE=1` | Run the upstream macOS packaging checks, omit the cached font and write a zip instead of installing. Don't share builds of this fork. |
+| `DESKTOP_MELEE_WELCOME=1` | Repeat macOS onboarding. On Linux and Windows this opens the welcome window as on a first run; `=disc` opens it on the disc step |
+| `DESKTOP_MELEE_MOD_DISC=<path>` | the game reads its files from this mod disc when it is exactly a supported release (Akaneia 1.0.1 or ACE 2.0.1, checked by size and SHA-1); otherwise it is refused, logged, and the 1.02 disc plays ([akaneia-fighters.md](akaneia-fighters.md)). Overrides the player's Mod disc setting (`modDisc.path`, read through `desktop_melee_platform_ui_mod_disc`); empty turns the setting off |
+| `DESKTOP_MELEE_AK_P1=<file>[:<costume>]`, `DESKTOP_MELEE_AK_P2=<file>[:<costume>]` | development only, with `DESKTOP_MELEE_MOD_DISC`: put the added fighter whose file this is (`PlWf.dat` for Wolf) in port 1 or 2, in the costume after the colon (`PlWf.dat:3`, counted from 0; one the fighter does not have gives costume 0). In the `MELEE_BOOT_SCENE=vs` debug match its CPUs then play at level 9; in the overlay's match it replaces player 1 or 2's pick from the menu bar, which offers the added fighters itself ([akaneia-fighters.md](akaneia-fighters.md), F8). Ignored on the 1.02 disc |
 
 ## 3. The platform interface
 

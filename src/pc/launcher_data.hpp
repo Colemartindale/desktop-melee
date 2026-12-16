@@ -59,6 +59,9 @@ struct Preferences {
 DiscInfo inspect_disc(const std::string& path);
 Verification verify_disc(
     const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress);
+// desktop-melee: the whole image's size and SHA-1, for the mod disc check; progress 0..100.
+bool sha1_disc(const std::string& path, std::atomic_bool& cancel, std::atomic_uint& progress,
+    uint64_t& size, std::string& hex, std::string& error);
 Preferences load_preferences(const std::filesystem::path& path);
 bool save_preferences(
     const std::filesystem::path& path, const Preferences& prefs, std::string& error);

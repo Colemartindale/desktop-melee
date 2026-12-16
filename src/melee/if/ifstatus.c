@@ -26,6 +26,7 @@
 
 #ifdef TARGET_PC
 #include "desktop_melee_game.h"
+#include "akaneia/akaneia.h" /* desktop-melee */
 #endif
 
 /* 2F491C */ static void
@@ -763,10 +764,19 @@ HSD_GObj* ifStatus_802F61FC(IfDamageState* state, s32 player_idx)
     lb_8000C07C(jobj, 0, (DiscU32*) hud->damage_mark_anims,
                 (DiscU32*) hud->damage_mark_matanims,
                 (DiscU32*) hud->damage_mark_shapeanims);
-    if (chara == CKind_MasterH || (u32) (chara - CKind_GKoops) <= 1) {
-        chara = CKind_Boy;
+    {
+        /* desktop-melee: an Akaneia character's emblem comes from the disc's own emblem
+         * textures (akaneia/common/mu_ak_hud.c). */
+        float ak_frame;
+        if (MU_AK_CKIND(chara) && mu_ak_hud_emblem(jobj, chara, &ak_frame)) {
+            HSD_TObjReqAnimAll(tobj, 0.5f + ak_frame);
+        } else {
+            if (chara == CKind_MasterH || (u32) (chara - CKind_GKoops) <= 1) {
+                chara = CKind_Boy;
+            }
+            HSD_TObjReqAnimAll(tobj, 0.5f + gm_80168B34(chara, 0, 0));
+        }
     }
-    HSD_TObjReqAnimAll(tobj, 0.5f + gm_80168B34(chara, 0, 0));
     HSD_AObjSetRate(tobj->aobj, 0.1f);
     HSD_TObjAnim(tobj);
     ifStatus_SetHUDPosition(jobj, idx);

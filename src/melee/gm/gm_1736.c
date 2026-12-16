@@ -12,6 +12,7 @@
 #include <melee/lb/lblanguage.h>
 #include <melee/lb/lbtime.h>
 #include <melee/ty/toy.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 static ChallengerData challenger_data;
 
@@ -190,6 +191,10 @@ void gm_80173B30(u32 arg0)
 
 void gm_80173BC4(s8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(ckind)) {
+        return;
+    }
     u8 temp_r31;
     int selkind;
     int var_r29;

@@ -7,6 +7,7 @@
 #include <math.h>
 #include <placeholder.h>
 
+#include "akaneia/akaneia.h" /* desktop-melee */
 #include "inlines.h"
 #include "itnesspkthunderball.h"
 #include <melee/db/db.h>
@@ -39,6 +40,15 @@ Item_GObj* it_802AC43C(Fighter_GObj* gobj, Item_GObj* ball, Vec3* pos,
     }
 
     spawn.kind = it_803F6C18[trail_idx];
+    /* desktop-melee: an added PK Thunder has its own trail articles. */
+    if (GET_ITEM(ball)->kind > It_Kind_Kyasarin_Egg) {
+        int kind = mu_ak_sibling_article(GET_ITEM(ball)->kind,
+                                         4 + spawn.kind - It_Kind_Ness_PKThunder1);
+        if (kind < 0) {
+            return NULL;
+        }
+        spawn.kind = (ItemKind) kind;
+    }
     Item_InitSpawnPosition(&spawn, pos, true);
     spawn.facing_dir = facing_dir;
     spawn.x3C_damage = 0;

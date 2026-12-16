@@ -30,6 +30,7 @@
 
 #ifdef TARGET_PC
 #include "desktop_melee_game.h"
+#include "akaneia/akaneia.h" /* desktop-melee */
 #endif
 
 static struct ifStock_804A1378 ifStock_804A1378;
@@ -573,6 +574,18 @@ HSD_GObj* ifStock_802F96D0(int a, int b, float x, float y)
     HSD_JObjSetTranslateY(jobj, y);
     HSD_JObjSetFlagsAll(jobj, JOBJ_HIDDEN);
     HSD_JObjClearFlags(jobj2, JOBJ_HIDDEN);
+    {
+        /* desktop-melee: on an Akaneia disc the icon animates over the disc's own icon table,
+         * with an icon per added character and costume (akaneia/common/mu_ak_hud.c). */
+        float ak_frame;
+        if (mu_ak_hud_list_icon(jobj2, a, b, &ak_frame)) {
+            HSD_JObjReqAnimAll(jobj, 0.0f);
+            HSD_TObjReqAnimAll(jobj2->u.dobj->mobj->tobj, ak_frame);
+            HSD_AObjSetRate(jobj2->u.dobj->mobj->tobj->aobj, 0.0f);
+            HSD_JObjAnimAll(jobj);
+            return gobj;
+        }
+    }
     HSD_JObjReqAnimAll(jobj, 0.0f);
     HSD_TObjReqAnimAll(jobj2->u.dobj->mobj->tobj, gm_80168B34(a, 0, b));
     HSD_AObjSetRate(jobj2->u.dobj->mobj->tobj->aobj, 0.0f);
@@ -616,6 +629,9 @@ void ifStock_802F98E8(u8 player, u8 b)
                 HSD_GObjObject_80390A70(gobj, HSD_GObj_JObjKind, jobj);
                 GObj_SetupGXLink(gobj, fn_802F94E0, 11, 0);
             gm_8016895C(jobj, IFSTOCK_MODEL0(stock), 0);
+                /* desktop-melee: an Akaneia character's stock icons animate over the disc's own
+                 * icon textures (akaneia/common/mu_ak_hud.c). */
+                mu_ak_hud_stock_icons(jobj, player);
                 HSD_JObjReqAnimAll(jobj, 0.0f);
                 HSD_GObj_SetupProc(gobj, fn_802F9410, 17);
                 HSD_JObjSetTranslate(jobj, ifAll_GetPlayerHUDPosition(player));
@@ -765,6 +781,18 @@ HSD_GObj* ifStock_802F9F48(int arg)
     HSD_JObjSetTranslateZ(jobj, 10000.0f);
     HSD_JObjSetFlagsAll(jobj, JOBJ_HIDDEN);
     HSD_JObjClearFlags(jobj2, JOBJ_HIDDEN);
+    {
+        /* desktop-melee: on an Akaneia disc the icon animates over the disc's own icon table,
+         * with an icon per added character and costume (akaneia/common/mu_ak_hud.c). */
+        float ak_frame;
+        if (mu_ak_hud_list_icon(jobj2, ifStock_804A1774.x83[arg], ifStock_804A1774.x1[arg], &ak_frame)) {
+            HSD_JObjReqAnimAll(jobj, 0.0f);
+            HSD_TObjReqAnimAll(jobj2->u.dobj->mobj->tobj, ak_frame);
+            HSD_AObjSetRate(jobj2->u.dobj->mobj->tobj->aobj, 0.0f);
+            HSD_JObjAnimAll(jobj);
+            return gobj;
+        }
+    }
     HSD_JObjReqAnimAll(jobj, 0.0f);
     HSD_TObjReqAnimAll(
         jobj2->u.dobj->mobj->tobj,

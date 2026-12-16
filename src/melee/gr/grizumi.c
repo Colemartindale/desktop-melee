@@ -39,6 +39,7 @@
 #include <sysdolphin/baselib/wobj.h>
 #ifdef TARGET_PC
 #include "pc/widescreen.h"
+#include "desktop_melee_game.h"
 #endif
 
 
@@ -592,6 +593,13 @@ void grIzumi_801CCB14(Ground_GObj* gobj)
 
 void grIzumi_801CCB18(HSD_GObj* gobj)
 {
+#ifdef TARGET_PC
+    /* desktop-melee: the sky's stars, big square points that would cover
+     * the whole desktop, go with the sky. */
+    if (desktop_melee_hide_ground(1)) {
+        return;
+    }
+#endif
     HSD_Joint* j = HSD_ArchiveGetPublicAs(
         HSD_Joint, grDatFiles_GetArchive()->unk0, "GrdIzumiStar_TopN_joint");
     if (j != NULL) {

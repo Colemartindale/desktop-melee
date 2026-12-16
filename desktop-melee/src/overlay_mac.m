@@ -18,6 +18,7 @@ void desktop_melee_ui_focus_game(void);           /* MenuBar.swift */
 void desktop_melee_ui_loading_begin(void);        /* Loading.swift */
 void desktop_melee_ui_loading_end(void);
 const char* desktop_melee_ui_choose_disc(const char* candidate); /* DiscMemory.swift */
+const char* desktop_melee_ui_mod_disc(void);                     /* ModDisc.swift */
 void desktop_melee_ui_assets_ready(void);                        /* GameAssets.swift */
 
 /* The overlay window, and the screen it is on (the menu's choice). */
@@ -158,13 +159,57 @@ void desktop_melee_platform_screen_geometry(SDL_Window* window, float* width_pt,
     *floor_pt = (float)(visible.origin.y - frame.origin.y);
 }
 
-/* The Dock bar's frame from the Accessibility API (exact; needs the user to
- * grant Accessibility once). Returns false when not permitted. Output is in
- * points with y up from the bottom of the primary screen. */
-static bool dock_frame_ax(NSScreen* screen, float* left, float* right, float* top,
-                          bool* on_screen) {
-    /* Never prompts: the welcome window and the Display tab ask, with a
-     * reason (desktop_melee_ax_request). */
+/* The Dock bar's list element's rectangle from the Accessibility API, in
+ * AX coordinates (top-left origin at the primary screen's top-left). False
+ * when not permitted. Never prompts: the welcome window and the Display tab
+ * ask, with a reason (desktop_melee_ax_request). */
+/* The rectangle around the Dock list's items (its icons), in AX coordinates.
+ * A Dock on a side reports its list as tall as the screen; its icons span
+ * only part of it. */
+static bool dock_icons_rect_ax(AXUIElementRef list, CGRect* out) {
+    CFArrayRef items = NULL;
+    bool any = false;
+    CGRect u = CGRectNull;
+    if (AXUIElementCopyAttributeValue(list, kAXChildrenAttribute, (CFTypeRef*)&items) !=
+            kAXErrorSuccess ||
+        items == NULL) {
+        return false;
+    }
+    for (CFIndex i = 0; i < CFArrayGetCount(items); i++) {
+        AXUIElementRef item = (AXUIElementRef)CFArrayGetValueAtIndex(items, i);
+        CFTypeRef pos = NULL, size = NULL;
+        CGPoint ip;
+        CGSize is;
+        if (AXUIElementCopyAttributeValue(item, kAXPositionAttribute, &pos) == kAXErrorSuccess &&
+            AXUIElementCopyAttributeValue(item, kAXSizeAttribute, &size) == kAXErrorSuccess &&
+            AXValueGetValue(pos, kAXValueCGPointType, &ip) &&
+            AXValueGetValue(size, kAXValueCGSizeType, &is) && is.width > 0 && is.height > 0) {
+            u = CGRectUnion(u, CGRectMake(ip.x, ip.y, is.width, is.height));
+            any = true;
+        }
+        if (pos) CFRelease(pos);
+        if (size) CFRelease(size);
+    }
+    CFRelease(items);
+    if (any) {
+        *out = u;
+    }
+    return any;
+}
+
+static bool dock_rect_ax_icons(CGPoint* p, CGSize* s, bool* icons, CGRect* icons_out);
+
+static bool dock_rect_ax(CGPoint* p, CGSize* s) {
+    return dock_rect_ax_icons(p, s, NULL, NULL);
+}
+
+/* As dock_rect_ax, and with `icons`, also the rectangle around its icons
+ * (*icons says whether it was found). */
+static bool dock_rect_ax_icons(CGPoint* p, CGSize* s, bool* icons, CGRect* icons_out) {
+    CGRect icons_rect = CGRectNull;
+    if (icons != NULL) {
+        *icons = false;
+    }
     if (!AXIsProcessTrusted()) {
         return false;
     }
@@ -189,24 +234,12 @@ static bool dock_frame_ax(NSScreen* screen, float* left, float* right, float* to
                     kAXErrorSuccess &&
                 AXUIElementCopyAttributeValue(child, kAXSizeAttribute, &size) ==
                     kAXErrorSuccess) {
-                CGPoint p;
-                CGSize s;
-                if (AXValueGetValue(pos, kAXValueCGPointType, &p) &&
-                    AXValueGetValue(size, kAXValueCGSizeType, &s) && s.width > 0) {
-                    /* AX: top-left origin at the primary screen's top-left.
-                     * To Cocoa (y up from the primary's bottom), then to the
-                     * overlay screen's own frame. */
-                    const NSRect frame = screen.frame;
-                    const double primary_h = NSScreen.screens.firstObject.frame.size.height;
-                    const double top_y = primary_h - p.y;
-                    const double mid_x = p.x + 0.5 * s.width;
-                    *left = (float)(p.x - frame.origin.x);
-                    *right = (float)(p.x + s.width - frame.origin.x);
-                    *top = (float)(top_y - frame.origin.y);
-                    *on_screen = mid_x >= NSMinX(frame) && mid_x <= NSMaxX(frame) &&
-                                 top_y > NSMinY(frame) && top_y <= NSMaxY(frame);
-                    found = true;
-                }
+                found = AXValueGetValue(pos, kAXValueCGPointType, p) &&
+                        AXValueGetValue(size, kAXValueCGSizeType, s) && s->width > 0 &&
+                        s->height > 0;
+            }
+            if (found && icons != NULL) {
+                *icons = dock_icons_rect_ax(child, &icons_rect);
             }
             if (role) CFRelease(role);
             if (pos) CFRelease(pos);
@@ -215,17 +248,47 @@ static bool dock_frame_ax(NSScreen* screen, float* left, float* right, float* to
         CFRelease(children);
     }
     CFRelease(app);
+    if (icons != NULL && *icons) {
+        *icons_out = icons_rect;
+    }
     return found;
+}
+
+/* The Dock bar's frame from the Accessibility API (exact; needs the user to
+ * grant Accessibility once). Returns false when not permitted. Output is in
+ * points with y up from the bottom of the primary screen. */
+static bool dock_frame_ax(NSScreen* screen, float* left, float* right, float* top,
+                          bool* on_screen) {
+    CGPoint p;
+    CGSize s;
+    if (!dock_rect_ax(&p, &s)) {
+        return false;
+    }
+    /* AX: top-left origin at the primary screen's top-left. To Cocoa (y up
+     * from the primary's bottom), then to the overlay screen's own frame. */
+    const NSRect frame = screen.frame;
+    const double primary_h = NSScreen.screens.firstObject.frame.size.height;
+    const double top_y = primary_h - p.y;
+    const double mid_x = p.x + 0.5 * s.width;
+    *left = (float)(p.x - frame.origin.x);
+    *right = (float)(p.x + s.width - frame.origin.x);
+    *top = (float)(top_y - frame.origin.y);
+    *on_screen = mid_x >= NSMinX(frame) && mid_x <= NSMaxX(frame) && top_y > NSMinY(frame) &&
+                 top_y <= NSMaxY(frame);
+    return true;
 }
 
 /* Without Accessibility: estimate the Dock width from its settings (icon size
  * and how many icons it shows), centred on the screen. */
-static void dock_frame_estimate(float screen_w, float* left, float* right) {
+static double dock_tile_size(void) {
     NSUserDefaults* dock = [[NSUserDefaults alloc] initWithSuiteName:@"com.apple.dock"];
-    double tile = [dock doubleForKey:@"tilesize"];
-    if (tile <= 0) {
-        tile = 48;
-    }
+    const double tile = [dock doubleForKey:@"tilesize"];
+    return tile > 0 ? tile : 48;
+}
+
+static float dock_length_estimate(void) {
+    NSUserDefaults* dock = [[NSUserDefaults alloc] initWithSuiteName:@"com.apple.dock"];
+    const double tile = dock_tile_size();
     NSArray* apps = [dock arrayForKey:@"persistent-apps"];
     NSMutableSet* pinned = [NSMutableSet set];
     for (NSDictionary* app in apps) {
@@ -248,9 +311,36 @@ static void dock_frame_estimate(float screen_w, float* left, float* right) {
     }
     /* Measured: a 62 pt Dock with 16 icons (the game's own included) is
      * ~1100 pt wide, icon pitch, separator and end padding included. */
-    const float width = (float)(tiles * tile * 1.11);
+    return (float)(tiles * tile * 1.11);
+}
+
+static void dock_frame_estimate(float screen_w, float* left, float* right) {
+    const float width = dock_length_estimate();
     *left = 0.5f * (screen_w - width);
     *right = 0.5f * (screen_w + width);
+}
+
+bool desktop_melee_platform_dock_shape(float* length, float* thickness) {
+    CGPoint p;
+    CGSize s;
+    /* Measured wherever the Dock is, hidden or on a side: its long side is
+     * its length. */
+    bool have_icons;
+    CGRect icons;
+    if (dock_rect_ax_icons(&p, &s, &have_icons, &icons)) {
+        const bool vertical = s.height > s.width;
+        *thickness = (float)fmin(s.width, s.height);
+        /* The icons' extent, plus the bar's padding at each end (half its
+         * thickness less the icon, as the Dock draws it). */
+        const double along = have_icons ? (vertical ? icons.size.height : icons.size.width) :
+                                          fmax(s.width, s.height);
+        *length = (float)(along + (have_icons ? 0.5 * *thickness : 0.0));
+        return true;
+    }
+    *length = dock_length_estimate();
+    /* Measured: the bar is about 1.3 icons thick, padding included. */
+    *thickness = (float)(dock_tile_size() * 1.3);
+    return true;
 }
 
 bool desktop_melee_platform_dock_frame(float screen_w, float screen_h, float* left,
@@ -441,6 +531,8 @@ void desktop_melee_platform_ui_loading_end(void) { desktop_melee_ui_loading_end(
 const char* desktop_melee_platform_ui_choose_disc(const char* candidate) {
     return desktop_melee_ui_choose_disc(candidate);
 }
+
+const char* desktop_melee_platform_ui_mod_disc(void) { return desktop_melee_ui_mod_disc(); }
 
 void desktop_melee_platform_ui_assets_ready(void) { desktop_melee_ui_assets_ready(); }
 

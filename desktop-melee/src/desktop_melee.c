@@ -6,9 +6,13 @@
 #include <unistd.h>
 #include <stdlib.h>
 
+#include "pc/paths.h"
 #include "pc/pc.h"
 #include "pc/widescreen.h"
 
+#include "disc_check.h"
+
+#include <aurora/dvd.h>
 #include <aurora/gfx.h>
 #include <dolphin/gx/GXAurora.h>
 
@@ -17,6 +21,7 @@
 #include <dolphin/pad.h>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_log.h>
@@ -82,6 +87,266 @@ bool desktop_melee_overlay_enabled(void) {
 
 bool desktop_melee_hide_stage(void) {
     return desktop_melee_overlay_enabled();
+}
+
+static float screen_units(void);
+static float world_floor(void);
+
+/* The stage the running match floats over the desktop (an StKind), or 0 for
+ * the Dock. Latched when the match starts. */
+static int s_stage = 0;
+/* The Dock Stage's length and thickness (points), latched with the stage. */
+static float s_dock_stage_len = 0.0f;
+static float s_dock_stage_thick = 0.0f;
+/* The stage collision's stretch (desktop_melee_stage_stretched). */
+static float s_stretch_k = 1.0f;
+static float s_stretch_c = 0.0f;
+static bool s_stretched = false;
+/* The parts the running match has met so far (bit = map_id), each logged once. */
+static unsigned s_stage_parts_seen = 0;
+
+/* A floating stage's parts that are its background (sky, scenery, crowd),
+ * by map_id, as -1-terminated lists. Everything else is drawn, unless `only`
+ * makes the list the parts to draw instead: Final Destination brings in
+ * more background parts as a match goes on (9 on the last stocks). Found
+ * with DESKTOP_MELEE_STAGE_PARTS, one part at a time. */
+typedef struct StageBackground {
+    int stkind;
+    bool only;
+    int parts[10];
+} StageBackground;
+static const StageBackground STAGE_BACKGROUNDS[] = {
+    {0x1F, false, {1, 3, -1}},                 /* Battlefield: the stage is 6 */
+    {0x20, true, {3, -1}},                     /* Final Destination */
+    {DESKTOP_MELEE_STAGE_DOCK, true, {3, -1}}, /* Final Destination's */
+    {0x1C, false, {0, 1, 3, 8, -1}},           /* Dream Land: 4 stage, 5 Whispy, 6 and 7 flowers */
+    {0x08, false, {1, -1}}, /* Yoshi's Story: 3 stage and sea, 2 Randall, 1 sky */
+    {0x02, false, {1, -1}}, /* Fountain of Dreams: the stage is 3, sky 1 */
+    {0x03, false, {1, -1}}, /* Pokemon Stadium: 2 stage, 5 platforms, 1 city */
+};
+
+/* DESKTOP_MELEE_STAGE_PARTS: the map_ids to draw ("0,4,5"), replacing the
+ * table, for working out a stage's background parts. "@path" reads the list
+ * from a file, again every second, to switch parts while a match runs. */
+static bool env_stage_parts(int map_id, bool* shown) {
+    static char list[64];
+    static Uint64 read_at = 0;
+    const char* env = getenv("DESKTOP_MELEE_STAGE_PARTS");
+    if (env == NULL || env[0] == '\0') {
+        return false;
+    }
+    const char* parts = env;
+    if (env[0] == '@') {
+        const Uint64 now = SDL_GetTicks();
+        if (read_at == 0 || now - read_at >= 1000) {
+            read_at = now;
+            FILE* f = fopen(env + 1, "r");
+            list[0] = '\0';
+            if (f == NULL) {
+                SDL_Log("desktop-melee: can't read DESKTOP_MELEE_STAGE_PARTS file %s", env + 1);
+            } else {
+                if (fgets(list, sizeof list, f) == NULL) {
+                    list[0] = '\0';
+                }
+                fclose(f);
+            }
+        }
+        parts = list;
+    }
+    *shown = false;
+    for (const char* c = parts; *c != '\0';) {
+        char* end;
+        const long id = strtol(c, &end, 10);
+        if (end == c) {
+            c++;
+            continue;
+        }
+        if (id == map_id) {
+            *shown = true;
+        }
+        c = end;
+    }
+    return true;
+}
+
+bool desktop_melee_hide_ground(int map_id) {
+    if (!desktop_melee_overlay_enabled()) {
+        return false;
+    }
+    if (s_stage == 0) {
+        return true;
+    }
+    if (map_id >= 0 && map_id < 32 && (s_stage_parts_seen & (1u << map_id)) == 0) {
+        s_stage_parts_seen |= 1u << map_id;
+        SDL_Log("desktop-melee: stage %d has part %d", s_stage, map_id);
+    }
+    bool shown;
+    if (env_stage_parts(map_id, &shown)) {
+        return !shown;
+    }
+    for (size_t i = 0; i < sizeof STAGE_BACKGROUNDS / sizeof STAGE_BACKGROUNDS[0]; i++) {
+        if (STAGE_BACKGROUNDS[i].stkind != s_stage) {
+            continue;
+        }
+        for (const int* h = STAGE_BACKGROUNDS[i].parts; *h >= 0; h++) {
+            if (*h == map_id) {
+                return !STAGE_BACKGROUNDS[i].only;
+            }
+        }
+        return STAGE_BACKGROUNDS[i].only;
+    }
+    return false;
+}
+
+/* DESKTOP_MELEE_HIDE_MESHES: "part lo hi [lo hi ...]" hides that part's
+ * meshes lo..hi-1 (and each further range),
+ * replacing the built-in ranges, for working out which of a part's meshes are
+ * background. "@path" reads it from a file, again every second. Gives the
+ * part and the text of its ranges. */
+static bool env_hide_meshes(int* part, const char** ranges) {
+    static char line[64];
+    static Uint64 read_at = 0;
+    const char* env = getenv("DESKTOP_MELEE_HIDE_MESHES");
+    if (env == NULL || env[0] == '\0') {
+        return false;
+    }
+    const char* text = env;
+    if (env[0] == '@') {
+        const Uint64 now = SDL_GetTicks();
+        if (read_at == 0 || now - read_at >= 1000) {
+            read_at = now;
+            FILE* f = fopen(env + 1, "r");
+            line[0] = '\0';
+            if (f == NULL) {
+                SDL_Log("desktop-melee: can't read DESKTOP_MELEE_HIDE_MESHES file %s", env + 1);
+            } else {
+                if (fgets(line, sizeof line, f) == NULL) {
+                    line[0] = '\0';
+                }
+                fclose(f);
+            }
+        }
+        text = line;
+    }
+    char* end;
+    *part = (int)strtol(text, &end, 10);
+    if (end == text) {
+        *part = -1;
+    }
+    *ranges = end;
+    return true;
+}
+
+/* Whether mesh is in one of the "lo hi" ranges in text. */
+static bool in_ranges(const char* text, int mesh) {
+    for (;;) {
+        char* end;
+        const long lo = strtol(text, &end, 10);
+        if (end == text) {
+            return false;
+        }
+        text = end;
+        const long hi = strtol(text, &end, 10);
+        if (end == text) {
+            return false;
+        }
+        text = end;
+        if (mesh >= lo && mesh < hi) {
+            return true;
+        }
+    }
+}
+
+/* Background meshes inside parts that are mostly stage: [lo, hi) ranges. */
+static const struct {
+    int stkind;
+    int map_id;
+    int lo, hi;
+} STAGE_BACKGROUND_MESHES[] = {
+    /* Yoshi's Story's part 3: the stage is meshes 0-49; the sea's layers
+     * (50-61), the far islands (62-78, 81-97) and their reflections follow. */
+    {0x08, 3, 50, 1 << 30},
+    /* Pokemon Stadium's part 2: the arena around the stage (light rigs 7-10
+     * and 17-19, their glow 13-14, stands and walls 20-25). */
+    {0x03, 2, 7, 11},
+    {0x03, 2, 13, 15},
+    {0x03, 2, 17, 26},
+};
+
+bool desktop_melee_part_has_background_meshes(int map_id) {
+    if (!desktop_melee_overlay_enabled()) {
+        return false;
+    }
+    int part;
+    const char* ranges;
+    if (env_hide_meshes(&part, &ranges)) {
+        return true;
+    }
+    bool shown;
+    if (env_stage_parts(map_id, &shown)) {
+        return false;
+    }
+    for (size_t i = 0; i < sizeof STAGE_BACKGROUND_MESHES / sizeof STAGE_BACKGROUND_MESHES[0]; i++)
+    {
+        if (STAGE_BACKGROUND_MESHES[i].stkind == s_stage &&
+            STAGE_BACKGROUND_MESHES[i].map_id == map_id)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool desktop_melee_background_mesh(int map_id, int mesh) {
+    int part;
+    const char* ranges;
+    if (env_hide_meshes(&part, &ranges)) {
+        return part == map_id && in_ranges(ranges, mesh);
+    }
+    for (size_t i = 0; i < sizeof STAGE_BACKGROUND_MESHES / sizeof STAGE_BACKGROUND_MESHES[0]; i++)
+    {
+        if (STAGE_BACKGROUND_MESHES[i].stkind == s_stage &&
+            STAGE_BACKGROUND_MESHES[i].map_id == map_id && mesh >= STAGE_BACKGROUND_MESHES[i].lo &&
+            mesh < STAGE_BACKGROUND_MESHES[i].hi)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool desktop_melee_mesh_probe(void) {
+    const char* env = getenv("DESKTOP_MELEE_HIDE_MESHES");
+    return env != NULL && env[0] != '\0';
+}
+
+void desktop_melee_part_meshes(int map_id, int count) {
+    static Uint32 logged = 0;
+    if (map_id >= 0 && map_id < 32 && (logged & (1u << map_id)) == 0) {
+        logged |= 1u << map_id;
+        SDL_Log("desktop-melee: stage %d part %d has %d meshes", s_stage, map_id, count);
+    }
+}
+
+void desktop_melee_stage_stretched(float k, float c) {
+    s_stretch_k = k;
+    s_stretch_c = c;
+    s_stretched = true;
+    SDL_Log("desktop-melee: stage stretched x %.3f (centre %.0f)", k, c);
+}
+
+bool desktop_melee_stage_model_stretched(void) {
+    return s_stretched && s_stage == DESKTOP_MELEE_STAGE_DOCK;
+}
+
+bool desktop_melee_ground_stretch(int map_id, float* k, float* c) {
+    /* Final Destination's own model is part 3. */
+    if (!desktop_melee_stage_model_stretched() || map_id != 3) {
+        return false;
+    }
+    *k = s_stretch_k;
+    *c = s_stretch_c;
+    return true;
 }
 
 static bool trace_enabled(void);
@@ -422,17 +687,51 @@ void desktop_melee_hud_frame(bool visible) {
     s_hud_visible = visible;
 }
 
+/* The Dock Stage carries the stocks and percents on its face, unless they
+ * are hidden: no notch island then. */
+static bool hud_on_dock_stage(void) {
+    return s_stage == DESKTOP_MELEE_STAGE_DOCK && s_hud != DESKTOP_MELEE_HUD_HIDDEN &&
+           s_dock_stage_thick > 0.0f;
+}
+
 bool desktop_melee_island_wanted(void) {
-    return desktop_melee_overlay_enabled() && s_hud == DESKTOP_MELEE_HUD_ISLAND && s_hud_visible &&
-           !s_hidden && SDL_GetTicks() - s_hud_last_ms < 250;
+    return desktop_melee_overlay_enabled() && s_hud == DESKTOP_MELEE_HUD_ISLAND &&
+           !hud_on_dock_stage() && s_hud_visible && !s_hidden &&
+           SDL_GetTicks() - s_hud_last_ms < 250;
+}
+
+/* Where the stocks and percents go, in points from the screen's top-left: a
+ * box `h` high from `top` down, P1's running leftwards from `left`, P2's
+ * rightwards from `right`. The notch island, or the Dock Stage's face. */
+typedef struct HudBox {
+    float left, right, top, h;
+} HudBox;
+static bool hud_box(HudBox* box) {
+    if (hud_on_dock_stage()) {
+        const float thick = s_dock_stage_thick;
+        box->h = 0.6f * thick;
+        /* The face runs from the floor down `thick` points. */
+        box->top = s_screen_h - world_floor() + 0.5f * (thick - box->h);
+        box->left = 0.5f * s_screen_w - 0.5f * box->h;
+        box->right = 0.5f * s_screen_w + 0.5f * box->h;
+        return true;
+    }
+    if (s_hud != DESKTOP_MELEE_HUD_ISLAND || s_island_h <= 0.0f) {
+        return false;
+    }
+    box->left = s_notch_left;
+    box->right = s_notch_right;
+    box->top = s_island_top;
+    box->h = s_island_h;
+    return true;
 }
 
 /* Points per HUD unit on the HUD plane. The projection is widened to the
  * window's aspect, so the scale is the same horizontally. 0 when unknown. */
 static float hud_ppu(int player) {
-    if (!desktop_melee_overlay_enabled() || s_hud != DESKTOP_MELEE_HUD_ISLAND ||
-        (player != 0 && player != 1) || s_island_h <= 0.0f || s_hud_distance <= 0.0f ||
-        s_hud_fov <= 0.0f || s_screen_h <= 0.0f)
+    HudBox box;
+    if (!desktop_melee_overlay_enabled() || (player != 0 && player != 1) || !hud_box(&box) ||
+        s_hud_distance <= 0.0f || s_hud_fov <= 0.0f || s_screen_h <= 0.0f)
     {
         return 0.0f;
     }
@@ -453,17 +752,19 @@ bool desktop_melee_hud_stock_anchor(int player, float* x, float* y, float* scale
     if (ppu <= 0.0f) {
         return false;
     }
-    const float h = s_island_h;
+    HudBox box;
+    hud_box(&box);
+    const float h = box.h;
     const float pitch_pt = h * ISLAND_PITCH;
     /* Centre of the first icon: P1's stocks run leftwards from the notch, so
      * its first stock is the outermost; P2's start right next to it. */
     const float first_pt = player == 0 ?
-                               s_notch_left - h * ISLAND_PAD - pitch_pt * (ISLAND_STOCKS - 0.5f) :
-                               s_notch_right + h * ISLAND_PAD + 0.5f * pitch_pt;
+                               box.left - h * ISLAND_PAD - pitch_pt * (ISLAND_STOCKS - 0.5f) :
+                               box.right + h * ISLAND_PAD + 0.5f * pitch_pt;
     const float s = pitch_pt / (STOCK_PITCH * ppu);
     *scale = s;
     *x = hud_x(first_pt, ppu) - STOCK_X0 * s;
-    *y = hud_y(s_island_top + 0.5f * h, ppu) - STOCK_Y * s;
+    *y = hud_y(box.top + 0.5f * h, ppu) - STOCK_Y * s;
     return true;
 }
 
@@ -472,21 +773,23 @@ bool desktop_melee_hud_percent_anchor(int player, float* x, float* y, float* sca
     if (ppu <= 0.0f) {
         return false;
     }
-    const float h = s_island_h;
+    HudBox box;
+    hud_box(&box);
+    const float h = box.h;
     const float inner = h * (ISLAND_PAD + ISLAND_PITCH * ISLAND_STOCKS + ISLAND_GAP);
     const float s = h * ISLAND_DIGIT_H / (PCT_DIGIT_H * ppu);
     /* The percent's reserved box sits just outside the stocks. */
     float origin_pt;
     if (player == 0) {
-        const float box_right = s_notch_left - inner;
+        const float box_right = box.left - inner;
         origin_pt = box_right - PCT_RIGHT * s * ppu;
     } else {
-        const float box_left = s_notch_right + inner;
+        const float box_left = box.right + inner;
         origin_pt = box_left - PCT_LEFT * s * ppu;
     }
     *scale = s;
     *x = hud_x(origin_pt, ppu);
-    *y = hud_y(s_island_top + 0.5f * h, ppu) - PCT_Y * s;
+    *y = hud_y(box.top + 0.5f * h, ppu) - PCT_Y * s;
     return true;
 }
 
@@ -508,6 +811,21 @@ static float screen_units(void) {
     return s_units;
 }
 
+/* Where Melee's y = 0 sits, in points up from the bottom of the screen: the
+ * top of the Dock, or for a floating stage, high enough that the parts
+ * hanging under its floor clear the Dock and its blastzone below has room. */
+static float world_floor(void) {
+    if (s_stage == 0) {
+        return s_floor;
+    }
+    if (s_stage == DESKTOP_MELEE_STAGE_DOCK) {
+        /* Where a Dock at the bottom would have its top, a little above the
+         * screen's edge. */
+        return s_dock_stage_thick + 6.0f;
+    }
+    return fmaxf(0.4f * s_screen_h, s_floor + 0.15f * s_screen_h);
+}
+
 bool desktop_melee_camera(float* eye_x, float* eye_y, float* eye_z, float* interest_x,
     float* interest_y, float* interest_z, float* fov) {
     if (!desktop_melee_overlay_enabled() || s_screen_w <= 0.0f || s_screen_h <= 0.0f) {
@@ -519,7 +837,7 @@ bool desktop_melee_camera(float* eye_x, float* eye_y, float* eye_z, float* inter
     const float fov_deg = 30.0f;
     const float units_per_pt = screen_units() / s_screen_w;
     const float view_h = s_screen_h * units_per_pt;
-    const float center_y = (0.5f * s_screen_h - s_floor) * units_per_pt;
+    const float center_y = (0.5f * s_screen_h - world_floor()) * units_per_pt;
     const float distance = 0.5f * view_h / tanf(0.5f * fov_deg * (float)M_PI / 180.0f);
     *interest_x = 0.0f;
     *interest_y = center_y;
@@ -531,21 +849,37 @@ bool desktop_melee_camera(float* eye_x, float* eye_y, float* eye_z, float* inter
     return true;
 }
 
-/* Off-screen room beside the screen, as a share of its width, where the floor
- * runs on past the edges (desktop_melee_blastzones). */
+/* Off-screen room past the screen's edges before the blastzones, as a share
+ * of the screen's width, as Melee's own stages have past their camera: a
+ * fighter there shows in Melee's magnifying-glass bubble and can recover. */
 #define OFFSCREEN_ROOM 0.2f
+/* Less below: only a fighter who has missed the floor falls there. */
+#define OFFSCREEN_ROOM_BELOW 0.1f
 
 /* The floor runs (nearly) the whole width of the screen: a panel, not a Dock
  * with gaps beside it (Linux and Windows). */
 static bool floor_across_screen(void) {
-    return s_screen_w > 0.0f && s_dock_right - s_dock_left >= 0.9f * s_screen_w;
+    return s_stage == 0 && s_screen_w > 0.0f && s_dock_right - s_dock_left >= 0.9f * s_screen_w;
 }
 
 bool desktop_melee_dock_span(float* left, float* right) {
-    if (!desktop_melee_overlay_enabled() || s_screen_w <= 0.0f || s_dock_right <= s_dock_left) {
+    if (!desktop_melee_overlay_enabled() || s_screen_w <= 0.0f) {
         return false;
     }
     const float units_per_pt = screen_units() / s_screen_w;
+    if (s_stage == DESKTOP_MELEE_STAGE_DOCK) {
+        /* The Dock's length, centred, as a bottom Dock would be. */
+        float len = s_dock_stage_len > 0.0f ? s_dock_stage_len : 0.6f * s_screen_w;
+        len = fminf(len, 0.95f * s_screen_w);
+        *left = -0.5f * len * units_per_pt;
+        *right = 0.5f * len * units_per_pt;
+        SDL_Log("desktop-melee: floor %.0f..%.0f units (Dock Stage)", *left, *right);
+        return true;
+    }
+    /* A floating stage keeps its own width. */
+    if (s_stage != 0 || s_dock_right <= s_dock_left) {
+        return false;
+    }
     *left = (s_dock_left - 0.5f * s_screen_w) * units_per_pt;
     *right = (s_dock_right - 0.5f * s_screen_w) * units_per_pt;
     SDL_Log("desktop-melee: floor %.0f..%.0f units (Dock)", *left, *right);
@@ -553,35 +887,35 @@ bool desktop_melee_dock_span(float* left, float* right) {
 }
 
 bool desktop_melee_blastzones(float* left, float* right, float* top, float* bottom) {
+    /* Every stage, floating ones included: the screen is the arena. */
     if (!desktop_melee_overlay_enabled() || s_screen_w <= 0.0f || s_screen_h <= 0.0f) {
         return false;
     }
     /* The camera maps x = 0 to the screen's middle and y = 0 to the floor. */
     const float units_per_pt = screen_units() / s_screen_w;
-    *left = -0.5f * screen_units();
-    *right = 0.5f * screen_units();
-    *top = (s_screen_h - s_floor) * units_per_pt;
-    *bottom = -s_floor * units_per_pt;
+    const float room = OFFSCREEN_ROOM * screen_units();
+    const float floor = world_floor();
+    *left = -0.5f * screen_units() - room;
+    *right = 0.5f * screen_units() + room;
+    *top = (s_screen_h - floor) * units_per_pt + room;
+    *bottom = -floor * units_per_pt - OFFSCREEN_ROOM_BELOW * screen_units();
     if (floor_across_screen()) {
         /* Nobody falls past a floor as wide as the screen, so the bottom
          * blastzone goes well under it: a spiked fighter bounces on the
          * ground instead of being KO'd just under the panel. */
-        *bottom -= 0.5f * screen_units();
+        *bottom = -floor * units_per_pt - 0.5f * screen_units();
     }
-    if (s_dock_left < 0.0f && s_dock_right > s_screen_w) {
-        /* The floor runs on past the screen's edges (Windows' taskbar): a
-         * fighter may go a little way off screen, where Melee shows them in
-         * its magnifying-glass bubble and deals its off-screen damage, before
-         * the side blastzones. They stay inside the floor's ends, so nobody
-         * drops off an end before being KO'd. */
+    if (s_stage == 0 && s_dock_left < 0.0f && s_dock_right > s_screen_w) {
+        /* The floor runs on past the screen's edges (Windows' taskbar): the
+         * side blastzones stay inside the floor's ends, so nobody drops off
+         * an end before being KO'd. */
         const float floor_left = (s_dock_left - 0.5f * s_screen_w) * units_per_pt;
         const float floor_right = (s_dock_right - 0.5f * s_screen_w) * units_per_pt;
-        const float room = OFFSCREEN_ROOM * screen_units();
-        *left = fmaxf(*left - room, floor_left + 10.0f);
-        *right = fminf(*right + room, floor_right - 10.0f);
+        *left = fmaxf(*left, floor_left + 10.0f);
+        *right = fminf(*right, floor_right - 10.0f);
     }
-    SDL_Log("desktop-melee: blastzones x %.0f..%.0f, y %.0f..%.0f units (screen edges)", *left,
-        *right, *bottom, *top);
+    SDL_Log("desktop-melee: blastzones x %.0f..%.0f, y %.0f..%.0f units (past the screen edges)",
+        *left, *right, *bottom, *top);
     return true;
 }
 
@@ -769,7 +1103,7 @@ bool desktop_melee_window_platform(int index, float* left, float* right, float* 
     const float units_per_pt = screen_units() / s_screen_w;
     *left = (p->left - 0.5f * s_screen_w) * units_per_pt;
     *right = (p->right - 0.5f * s_screen_w) * units_per_pt;
-    *y = (s_screen_h - s_floor - p->top) * units_per_pt;
+    *y = (s_screen_h - world_floor() - p->top) * units_per_pt;
     *ledges = p->ledges;
     return true;
 }
@@ -885,14 +1219,27 @@ void desktop_melee_match_began(void) {
         SDL_Log("desktop-melee: pause and hide off (a match started)");
     }
     s_in_match = true;
+    s_stage = s_setup.stage;
+    s_stage_parts_seen = 0;
+    s_stretched = false;
+    if (s_stage == DESKTOP_MELEE_STAGE_DOCK &&
+        !desktop_melee_platform_dock_shape(&s_dock_stage_len, &s_dock_stage_thick))
+    {
+        s_dock_stage_len = 0.0f;
+        s_dock_stage_thick = 64.0f;
+    }
+    if (s_stage == DESKTOP_MELEE_STAGE_DOCK) {
+        SDL_Log("desktop-melee: Dock Stage %.0f pt long, %.0f pt thick", s_dock_stage_len,
+            s_dock_stage_thick);
+    }
     const float env = env_units();
     s_units = env > 0.0f ? env : s_units_next;
     s_hud = s_hud_next;
     if (s_hud == DESKTOP_MELEE_HUD_ISLAND && s_window != NULL) {
         place_island();
     }
-    SDL_Log("desktop-melee: match display: %.0f units across (size %.0f%%), island %s", s_units,
-        100.0f * DEFAULT_UNITS / s_units,
+    SDL_Log("desktop-melee: match display: %.0f units across (size %.0f%%), stage %d, island %s",
+        s_units, 100.0f * DEFAULT_UNITS / s_units, s_stage,
         s_hud == DESKTOP_MELEE_HUD_ISLAND ? "island" :
         s_hud == DESKTOP_MELEE_HUD_BOTTOM ? "bottom" :
                                             "hidden");
@@ -942,6 +1289,16 @@ void desktop_melee_set_tap_jump(int player, bool on) {
     if (player >= 0 && player < DESKTOP_MELEE_PLAYERS) {
         s_controls[player].tap_jump = on;
     }
+}
+
+static bool s_lcancel_flash = true;
+
+void desktop_melee_set_lcancel_flash(bool on) {
+    s_lcancel_flash = on;
+}
+
+bool desktop_melee_lcancel_flash(void) {
+    return s_lcancel_flash;
 }
 
 void desktop_melee_set_button_map(int player, int button, int target) {
@@ -1012,6 +1369,168 @@ const char* desktop_melee_port_device(int port) {
 /* ---- disc ------------------------------------------------------------------ */
 
 const char* pc_prefs_get_disc(void);
+
+static const char* s_mod_disc; /* the verified mod release the game reads, or NULL */
+
+/* A mod disc that passed the check is remembered by path, size and modification time, as the
+ * 1.02 disc is (disc.verified), so the 1.4 GB image is hashed once. The record is a file in the
+ * game's preference folder; any change in the three checks again. The settings UI's check
+ * writes it too (desktop_melee_mod_disc_remember), so a disc chosen there opens at once. */
+#define MOD_DISC_RECORD "mod-disc.verified"
+
+static bool mod_disc_fingerprint(const char* path, long long* size, long long* mtime) {
+    SDL_PathInfo info;
+    if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE) {
+        return false;
+    }
+    *size = (long long)info.size;
+    *mtime = (long long)info.modify_time;
+    return true;
+}
+
+static FILE* mod_disc_record(const char* mode) {
+    char* folder = pc_get_pref_path();
+    char record[1024];
+    if (folder == NULL) {
+        return NULL;
+    }
+    snprintf(record, sizeof record, "%s%s", folder, MOD_DISC_RECORD);
+    SDL_free(folder);
+    return fopen(record, mode);
+}
+
+/* The release remembered for this exact file, else NULL. */
+static const char* mod_disc_remembered(const char* path, char* sha1) {
+    char saved[1024] = "";
+    long long size = -1;
+    long long mtime = -1;
+    long long now_size;
+    long long now_mtime;
+    FILE* f = mod_disc_record("r");
+    if (f == NULL) {
+        return NULL;
+    }
+    if (fscanf(f, "path = %1023[^\n]\nsize = %lld\nmtime = %lld\nsha1 = %40s", saved, &size, &mtime,
+            sha1) != 4)
+    {
+        sha1[0] = '\0';
+    }
+    fclose(f);
+    if (strcmp(saved, path) != 0 || !mod_disc_fingerprint(path, &now_size, &now_mtime) ||
+        now_size != size || now_mtime != mtime)
+    {
+        return NULL;
+    }
+    return desktop_melee_mod_disc_release(sha1);
+}
+
+void desktop_melee_mod_disc_remember(const char* path, const char* sha1) {
+    long long size;
+    long long mtime;
+    FILE* f;
+    if (!mod_disc_fingerprint(path, &size, &mtime) || (f = mod_disc_record("w")) == NULL) {
+        SDL_Log("desktop-melee: could not remember the mod disc check; it runs again next time");
+        return;
+    }
+    fprintf(f, "path = %s\nsize = %lld\nmtime = %lld\nsha1 = %s\n", path, size, mtime, sha1);
+    fclose(f);
+}
+
+const char* desktop_melee_mod_disc_remembered(const char* path) {
+    char sha1[41] = "";
+    return path != NULL && path[0] != '\0' ? mod_disc_remembered(path, sha1) : NULL;
+}
+
+void desktop_melee_mod_disc_open(void) {
+    /* The environment overrides the player's setting (the Match tab's Mod disc), for
+     * development; DESKTOP_MELEE_MOD_DISC= (empty) turns the setting off. */
+    const char* path = getenv("DESKTOP_MELEE_MOD_DISC");
+    const char* source = "DESKTOP_MELEE_MOD_DISC";
+    const char* base = pc_prefs_get_disc();
+    char message[256];
+    char sha1[41] = "";
+    const char* release;
+    if (path == NULL && desktop_melee_overlay_enabled()) {
+        path = desktop_melee_platform_ui_mod_disc();
+        source = "the Mod disc setting";
+    }
+    if (path == NULL || path[0] == '\0') {
+        return;
+    }
+    SDL_Log("desktop-melee: mod disc from %s: %s", source, path);
+    release = mod_disc_remembered(path, sha1);
+    if (release != NULL) {
+        snprintf(message, sizeof message, "%s, SHA-1 %s, remembered", release, sha1);
+    } else {
+        release = desktop_melee_mod_disc_verify(path, sha1, message, (int)sizeof message);
+        if (release == NULL) {
+            SDL_Log(
+                "desktop-melee: mod disc %s refused (%s); playing the 1.02 disc", path, message);
+            return;
+        }
+        desktop_melee_mod_disc_remember(path, sha1);
+    }
+    if (!aurora_dvd_open(path)) {
+        SDL_Log(
+            "desktop-melee: mod disc %s (%s) did not open; playing the 1.02 disc", path, release);
+        if (base == NULL || !aurora_dvd_open(base)) {
+            SDL_Log("desktop-melee: the 1.02 disc did not open again");
+        }
+        return;
+    }
+    s_mod_disc = release;
+    SDL_Log("desktop-melee: mod disc verified and opened: %s (%s)", path, message);
+}
+
+const char* desktop_melee_mod_disc(void) {
+    return s_mod_disc;
+}
+
+/* DESKTOP_MELEE_AK_P<n>=<file>[:<costume>]: the file part (copied, without the costume) and the
+ * costume, -1 when not given or not a number. */
+static const char* ak_dev_env(int port, int* costume) {
+    static const char* const names[2] = {"DESKTOP_MELEE_AK_P1", "DESKTOP_MELEE_AK_P2"};
+    static char files[2][64];
+    const char* value;
+    const char* colon;
+    size_t len;
+    *costume = -1;
+    if (port < 0 || port >= 2 || s_mod_disc == NULL) {
+        return NULL;
+    }
+    value = getenv(names[port]);
+    if (value == NULL || value[0] == '\0') {
+        return NULL;
+    }
+    colon = strchr(value, ':');
+    len = colon != NULL ? (size_t)(colon - value) : strlen(value);
+    if (len == 0 || len >= sizeof files[port]) {
+        return NULL;
+    }
+    memcpy(files[port], value, len);
+    files[port][len] = '\0';
+    if (colon != NULL) {
+        char* end;
+        const long n = strtol(colon + 1, &end, 10);
+        if (end != colon + 1 && *end == '\0' && n >= 0 && n < 256) {
+            *costume = (int)n;
+        }
+    }
+    return files[port];
+}
+
+const char* desktop_melee_ak_dev_port(int port) {
+    /* Development only, until the menu bar picks added fighters (F8 in
+     * docs/desktop-melee/akaneia-fighters.md): an added fighter's file for a headless
+     * MELEE_BOOT_SCENE=vs port. Ignored on the 1.02 disc. */
+    int costume;
+    return ak_dev_env(port, &costume);
+}
+
+int desktop_melee_ak_dev_costume(int port) {
+    int costume;
+    return ak_dev_env(port, &costume) != NULL ? costume : -1;
+}
 
 const char* desktop_melee_choose_disc(const char* command_line_disc) {
     if (!desktop_melee_overlay_enabled()) {

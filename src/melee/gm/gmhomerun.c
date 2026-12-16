@@ -13,6 +13,7 @@
 #include <melee/lb/lbtime.h>
 #include <melee/lb/types.h>
 #include <melee/mn/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 GameModeState gm_Mode_Homerun_States[] = {
     {
@@ -152,6 +153,11 @@ void gm_801B9DD8(GameModeState* arg0)
     gm_80180BA0();
     if (temp_r3->match_end.outcome == OUTCOME_RETRY) {
         gm_SetNextGameModeStateId(1);
+        return;
+    }
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(temp_r3->match_end.player_standings[0].ckind)) {
+        gm_SetNextGameModeStateId(0);
         return;
     }
     selkind = gm_CKindToSelKind(temp_r3->match_end.player_standings[0].ckind);

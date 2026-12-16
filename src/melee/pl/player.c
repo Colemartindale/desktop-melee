@@ -22,6 +22,7 @@
 #include <sysdolphin/baselib/debug.h>
 #include <sysdolphin/baselib/gobjplink.h>
 #include <sysdolphin/baselib/objalloc.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 typedef struct _ftMapping {
     s8 internal_id;
@@ -33,7 +34,8 @@ typedef struct _ftMapping {
 char str_PdPmdat_start_of_data[] = "PdPm.dat";
 char str_plLoadCommonData[] = "plLoadCommonData";
 
-ftMapping ftMapping_list[ChKind_Max] = {
+/* desktop-melee: room for Akaneia's added character kinds (Player_MuSetAkKind). */
+ftMapping ftMapping_list[CK_KIND_TABLE_MAX] = {
     //////ftMapping_list
     /* CKind_Captain   */ { Ft_Kind_Captain, 0xFF },
     /* CKind_Donkey    */ { Ft_Kind_Donkey, 0xFF },
@@ -67,8 +69,23 @@ ftMapping ftMapping_list[ChKind_Max] = {
     /* CKind_GKoops    */ { Ft_Kind_GKoops, 0xFF },
     /* CKind_CrezyH    */ { Ft_Kind_CrezyH, 0xFF },
     /* ChKind_Sandbag  */ { Ft_Kind_Sandbag, 0xFF },
-    /* ChKind_Popo     */ { Ft_Kind_Popo, 0xFF }
+    /* ChKind_Popo     */ { Ft_Kind_Popo, 0xFF },
+    /* desktop-melee: None and every added slot have no fighter until mapped. */
+    [ChKind_None] = { -1, -1, 0 },
+    [ChKind_None + 1 ... CK_KIND_TABLE_MAX - 1] = { -1, -1, 0 },
 };
+
+/* desktop-melee: maps an added character kind to its fighter kind, or clears it (-1). Retail
+ * mappings are never written. */
+void Player_MuSetAkKind(int ckind, int kind)
+{
+    if (ckind != ChKind_None && !MU_AK_CKIND(ckind)) {
+        return;
+    }
+    ftMapping_list[ckind].internal_id = MU_AK_KIND(kind) ? (s8) kind : -1;
+    ftMapping_list[ckind].extra_internal_id = -1;
+    ftMapping_list[ckind].has_transformation = 0;
+}
 
 ////.bss
 StaticPlayer player_slots[Gm_Player_NumMax];

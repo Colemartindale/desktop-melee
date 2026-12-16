@@ -60,6 +60,7 @@ static void test_defaults(void) {
     assert(strcmp(s.pause_key, "ctrl+alt+M") == 0);
     assert(!s.start_on_controller);
     assert(s.menu_sounds && !s.onboarding_done && s.disc_path[0] == '\0');
+    assert(s.mod_disc_path[0] == '\0');
 }
 
 static void test_parse(void) {
@@ -108,6 +109,7 @@ static void test_round_trip(void) {
     snprintf(a.disc_path, sizeof a.disc_path, "%s", "/home/player/Melee (USA).iso");
     a.disc_size = 1459978240LL;
     a.disc_mtime = 1793636428LL;
+    snprintf(a.mod_disc_path, sizeof a.mod_disc_path, "%s", "/home/player/mod-discs/Akaneia.iso");
 
     char text[4096];
     assert(desktop_melee_settings_format(&a, text, sizeof text) > 0);
@@ -127,6 +129,7 @@ static void test_round_trip(void) {
     assert(a.start_on_controller == b.start_on_controller);
     assert(strcmp(a.disc_path, b.disc_path) == 0);
     assert(a.disc_size == b.disc_size && a.disc_mtime == b.disc_mtime);
+    assert(strcmp(a.mod_disc_path, b.mod_disc_path) == 0);
 }
 
 int main(void) {

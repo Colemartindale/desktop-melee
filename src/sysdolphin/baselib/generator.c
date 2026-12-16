@@ -10,6 +10,7 @@
 #include "psstructs.h"
 #include "random.h"
 #include "wobj.h"
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 4D0E5C */
 
@@ -1042,6 +1043,11 @@ HSD_Generator* hsd_8039F05C(s32 linkNo, s32 bank, s32 idx)
     }
     if (linkNo >= 8) {
         return NULL;
+    }
+    /* desktop-melee: an Akaneia fighter's generator names the generators it spawns by their
+     * number in its file (below 1000); the bank gives the rest of the id. */
+    if (idx >= 0 && idx < 1000 && bank > 0 && mu_ak_effect_bank(bank)) {
+        idx += bank * 1000;
     }
     if (idx >= psCmdListArray[bank]) {
         return NULL;

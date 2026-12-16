@@ -23,6 +23,7 @@
 #include <melee/lb/lbvector.h>
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/jobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 #ifdef MUST_MATCH
 static void sdata2_order(void)
@@ -45,6 +46,27 @@ FighterKind ftCo_800BD9E0(Fighter_GObj* gobj, Fighter_GObj* victim_gobj)
     ftKb_Fighter* fp = GET_FIGHTER(gobj);
     Fighter* victim_fp = GET_FIGHTER(victim_gobj);
     FighterKind victim_kind = victim_fp->kind;
+    /* desktop-melee: Kirby copies an Akaneia fighter when its native ability and hat file are
+     * loaded (akaneia/common/mu_ak_kirby.c); otherwise he keeps what he has, as for a
+     * wireframe. */
+    if (MU_AK_KIND(victim_kind)) {
+        static int logged;
+        int stand_in;
+        if (mu_ak_kirby_has_copy(victim_kind)) {
+            return victim_kind;
+        }
+        /* desktop-melee: or the retail fighter it is built on (mu_ak_kirby_stand_in). */
+        if ((stand_in = mu_ak_kirby_stand_in(victim_kind)) >= 0) {
+            return stand_in;
+        }
+        if (logged < 8) {
+            logged++;
+            OSReport("[ak] Kirby swallowed added fighter kind %d: no copy ability in this "
+                     "build, he keeps ability %d\n",
+                     (int) victim_kind, (int) fp->u.kb.hat.kind);
+        }
+        return fp->u.kb.hat.kind;
+    }
     if (victim_kind == Ft_Kind_Kirby) {
         ftCo_800BDA50(victim_gobj);
         return victim_fp->u.kb.hat.kind;

@@ -1,0 +1,2 @@
+# The top-level rule ignores *.inc; these are source files.
+!*.inc

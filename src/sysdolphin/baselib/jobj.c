@@ -16,6 +16,7 @@
 #include "robj.h"
 #include "spline.h"
 #include <dolphin/mtx.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 void JObjInfoInit(void);
 HSD_JObjInfo hsdJObj = { JObjInfoInit };
@@ -178,8 +179,30 @@ void HSD_JObjMakeMatrix(HSD_JObj* jobj)
         } else {
             scl = NULL;
         }
-        HSD_MtxSRT(jobj->mtx, &jobj->scale, (Vec3*) &jobj->rotate,
-                   &jobj->translate, scl);
+        /* desktop-melee: m-ex's hook at 0x8036F3FC, on while an Akaneia disc's fighters are
+         * in use: a joint flagged JOBJ_UNK_B26 keeps its translation scaled by its parent's
+         * scale but cancels that scale for its rotation and scale (segment scale compensation). */
+        if (mu_mex_jobj_scale_compensate && (jobj->flags & JOBJ_UNK_B26) &&
+            jobj->parent != NULL)
+        {
+            HSD_JObj* parent = jobj->parent;
+            Vec3 translate;
+            Mtx compensate;
+
+            translate.x = jobj->translate.x * parent->scale.x;
+            translate.y = jobj->translate.y * parent->scale.y;
+            translate.z = jobj->translate.z * parent->scale.z;
+            HSD_MtxSRT(jobj->mtx, &jobj->scale, (Vec3*) &jobj->rotate,
+                       &translate, scl);
+            PSMTXIdentity(compensate);
+            compensate[0][0] = (f32) (1.0 / (f64) parent->scale.x);
+            compensate[1][1] = (f32) (1.0 / (f64) parent->scale.y);
+            compensate[2][2] = (f32) (1.0 / (f64) parent->scale.z);
+            PSMTXConcat(compensate, jobj->mtx, jobj->mtx);
+        } else {
+            HSD_MtxSRT(jobj->mtx, &jobj->scale, (Vec3*) &jobj->rotate,
+                       &jobj->translate, scl);
+        }
     }
     if (jobj->parent != NULL) {
         PSMTXConcat(jobj->parent->mtx, jobj->mtx, jobj->mtx);

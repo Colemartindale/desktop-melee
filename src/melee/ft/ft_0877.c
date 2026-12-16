@@ -11,6 +11,7 @@
 #include <melee/lb/lbaudio_ax.h>
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* Cached once: getenv() scans the whole environment, and these guards sit
  * on per-draw / per-voice paths where that cost is not acceptable even
@@ -319,7 +320,8 @@ s32 ft_80087C70(Fighter* fp, s32 arg1)
 
 s32 ft_80087D0C(Fighter* fighter, s32 sfx_id)
 {
-    enum_t sfx = lbAudioAx_800233EC(sfx_id);
+    /* desktop-melee: an Akaneia fighter names the sounds of its own bank 5000 + n. */
+    enum_t sfx = lbAudioAx_800233EC(sfx_id = mu_ak_sound_id(fighter, sfx_id));
     enum_t ssm_id = lbAudioAx_80023130(sfx);
 
     switch (ssm_id) {
@@ -431,6 +433,17 @@ s32 ft_80087D0C(Fighter* fighter, s32 sfx_id)
         break;
     }
     default:
+        /* desktop-melee: a bank an Akaneia disc adds: the same size and metal voice variants
+         * as the retail fighter banks above, from the bank's own threshold. */
+        if (ssm_id > 55) {
+            int sfx_offset;
+            int unused_output;
+            if (lbAudioAx_800230C8(ssm_id, &sfx_offset, &unused_output) == 0 &&
+                sfx >= sfx_offset + lbAudioAx_80023220(ssm_id))
+            {
+                sfx = ft_80087C70(fighter, sfx);
+            }
+        }
         break;
     }
 

@@ -22,6 +22,6 @@
                                 ...);
 /* 0676F0 */ void efAsync_QueueInit(void);
 
-extern EF_DAT_Entry efAsync_DatEntries[51];
+extern EF_DAT_Entry efAsync_DatEntries[EF_DAT_FILE_MAX + 1];
 
 #endif

@@ -18,6 +18,7 @@
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/mtx.h>
 #include <sysdolphin/baselib/object.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 static HSD_AnimJoint* ftAnim_804590D8[30];
 static HSD_MatAnimJoint* ftAnim_804590D8_unk[30];
@@ -592,6 +593,28 @@ float ftAnim_8006F484(Fighter_GObj* fighter_gobj)
     return lbGetJObjEndFrame(fp->x8AC_animSkeleton);
 }
 
+/* desktop-melee: whose skeleton an animation is for. The retail game reads it from the
+ * animation's flags (x597_bits, a fighter kind). An Akaneia fighter carries the flags of the
+ * retail fighter its file was made from (Wolf's say Fox) though its animations fit its own
+ * skeleton, so m-ex asks who owns the animation instead: the fighter's own apply directly, one
+ * played from another fighter's file (being thrown) is remapped from the shared thrown skeleton
+ * (parts table entry Ft_Kind_None). Retail fighters keep the retail test. */
+static inline bool ak_anim_is_foreign(Fighter* fp)
+{
+    if (MU_AK_KIND(fp->kind) && mu_mex_active()) {
+        return fp->mu_anim_owner != 0;
+    }
+    return fp->kind != fp->x594.x0_1.x597_bits;
+}
+
+static inline FighterKind ak_anim_source_kind(Fighter* fp)
+{
+    if (MU_AK_KIND(fp->kind) && mu_mex_active()) {
+        return fp->mu_anim_owner != 0 ? Ft_Kind_None : fp->kind;
+    }
+    return fp->x594.x0_1.x597_bits;
+}
+
 static HSD_JObj* get_part_joint(Fighter* fp, int part, bool do_blending)
 {
     HSD_JObj* result;
@@ -665,7 +688,7 @@ void ftAnim_8006F628(Fighter* fp, Fighter_Part part, bool do_blending)
     cur_node = DP(s8, tree->nodes);
     x594_bits = fp->x594.x0_1.x594_bits;
     cur_track = DP(FigaTrack, tree->tracks);
-    kind = fp->x594.x0_1.x597_bits;
+    kind = ak_anim_source_kind(fp); /* desktop-melee */
     temp_r25 = fp->parts[part].xC_u.x0.xC;
 
     while (i < part) {
@@ -787,7 +810,7 @@ void ftAnim_8006F7C8(Fighter* ft, Fighter_Part part, int arg2, FigaTree* tree)
 void ftAnim_8006F954(Fighter* fp, Fighter_Part part, bool do_blending,
                      FigaTree* unused)
 {
-    if (fp->kind != fp->x594.x0_1.x597_bits) {
+    if (ak_anim_is_foreign(fp)) { /* desktop-melee */
         ftAnim_8006F628(fp, part, do_blending);
     } else {
         ftAnim_8006F7C8(fp, part, do_blending, fp->x590);
@@ -886,7 +909,7 @@ void ftAnim_8006FCE4(Fighter* fp, bool do_blending)
     cur_node = DP(s8, tree->nodes);
     x594_bits = fp->x594.x0_1.x594_bits;
     cur_track = DP(FigaTrack, tree->tracks);
-    kind = fp->x594.x0_1.x597_bits;
+    kind = ak_anim_source_kind(fp); /* desktop-melee */
 
     while (*cur_node != -1) {
         int part;
@@ -922,7 +945,7 @@ void ftAnim_8006FCE4(Fighter* fp, bool do_blending)
 
 void ftAnim_8006FE08(Fighter* fp, bool do_blending)
 {
-    if (fp->kind != fp->x594.x0_1.x597_bits) {
+    if (ak_anim_is_foreign(fp)) { /* desktop-melee */
         ftAnim_8006FCE4(fp, do_blending);
     } else {
         ftAnim_8006F4C8(fp, do_blending, fp->x590);
@@ -1024,9 +1047,9 @@ void ftAnim_80070200(Fighter* fp, ftData_x8_x8* r4, CostumeTObjList* r5,
         HSD_ASSERTREPORT(1228, 0, "fighter tobj num over!\n");
     }
     DiscU32* xC = DP(DiscU32, r4->xC);
-    r5->x5D0 = xC[fp->costume_id].v
-                   ? DP(DiscU16, xC[fp->costume_id].v)
-                   : DP(DiscU16, xC[0].v);
+    /* desktop-melee: an m-ex costume reuses the texture list of the retail costume it names. */
+    const int parts = mu_mex_parts_costume(fp->kind, fp->costume_id);
+    r5->x5D0 = xC[parts].v ? DP(DiscU16, xC[parts].v) : DP(DiscU16, xC[0].v);
 
     for (i = 0; i < r5->n_costume_tobjs; i++) {
         r5->costume_tobjs[i] = ftParts_80075240(r6, r5->x5D0[i].v);
@@ -1050,10 +1073,12 @@ void ftAnim_80070308(Fighter_GObj* fighter_gobj)
     ftAnim_80070200(fp, &DP(struct ftData_x8, fp->ft_data->x8)->x8, &fp->tobj_list, &fp->dobj_list);
 }
 
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
 extern struct ftData_UnkCallbackPairs0_t {
     HSD_GObjEvent x0;
     void (*x4)(Fighter_GObj*, int, float frame);
-} ftData_UnkCallbackPairs0[Ft_Kind_Max];
+} ftData_UnkCallbackPairs0[FT_KIND_TABLE_MAX];
 
 static inline void tobjAnim(HSD_TObj** temp_r30, f32 frame)
 {

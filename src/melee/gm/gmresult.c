@@ -85,6 +85,7 @@ HSD_Archive* lbl_804D65B8;
 #include <sysdolphin/baselib/gobjobject.h>
 #include <sysdolphin/baselib/gobjproc.h>
 #include <sysdolphin/baselib/jobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 MatchEnd* fn_80174274(void)
 {
@@ -1163,6 +1164,9 @@ void fn_80175DC8(HSD_GObj* gobj)
                     DP(DiscU32, model->matanims),
                     DP(DiscU32, model->shapeanims));
     }
+    /* desktop-melee: on an m-ex disc the panels take the HUD file's stock icon and emblem
+     * animations before they start (akaneia/common/mu_ak_hud.c). */
+    mu_ak_hud_results_build(jobj);
     HSD_JObjReqAnimAll(jobj, 0.0F);
     HSD_JObjAnimAll(jobj);
 
@@ -1509,6 +1513,10 @@ void fn_80176BCC(HSD_GObj* gobj)
 static inline int fn_80176BF0_inline(u8 arg1)
 {
     int i;
+    /* desktop-melee: an added character's emblem is the one MxDt gives its external id. */
+    if (MU_AK_CKIND(arg1)) {
+        return mu_mex_insignia(mu_ak_mex_external(arg1));
+    }
     for (i = 0; i < 33; i++) { ///< @todo `ARRAY_SIZE(lbl_803B7B18)`
         if (arg1 == lbl_803B7B18.lookup[i][0]) {
             return lbl_803B7B18.lookup[i][1];

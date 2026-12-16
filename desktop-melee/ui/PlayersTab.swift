@@ -22,6 +22,11 @@ enum Roster {
     static let sheik = 0x13
     /// Character kinds 0x00...0x19 are playable.
     static let playable = 0..<0x1A
+    /// The character kinds of the fighters a mod disc adds (after ChKind_None, 0x21). Which of
+    /// them exist depends on the disc: only the roster says.
+    static let added = 0x22..<0x4A
+    static let fox = 0x02
+    static let bowser = 0x05
 
     static let names: [Int: String] = [
         0x00: "Captain Falcon", 0x01: "Donkey Kong", 0x02: "Fox", 0x03: "Mr. Game & Watch",
@@ -33,14 +38,20 @@ enum Roster {
     ]
 
     /// The grid in Melee's order (rows of 9, 9 and 7), Sheik closing the last
-    /// row. Empty until the game has loaded the roster.
+    /// row, then the fighters a mod disc adds, nine to a row. Empty until the
+    /// game has loaded the roster.
     static func rows() -> [[Fighter]] {
         var all: [Fighter] = []
+        var added: [Fighter] = []
         var zeldaIndex: Int?
         for i in 0..<Int(desktop_melee_roster_count()) {
             var ckind: Int32 = 0, costumes: Int32 = 0
             guard desktop_melee_roster_entry(Int32(i), &ckind, &costumes) else { continue }
             let ck = Int(ckind)
+            if let name = addedName(i) {
+                added.append(Fighter(ckind: ck, name: name, rosterIndex: i))
+                continue
+            }
             all.append(Fighter(ckind: ck, name: names[ck] ?? "?", rosterIndex: i))
             if ck == zelda { zeldaIndex = i }
         }
@@ -48,7 +59,32 @@ enum Roster {
             all.append(Fighter(ckind: sheik, name: "Sheik", rosterIndex: z))
         }
         guard all.count > 18 else { return all.isEmpty ? [] : [all] }
-        return [Array(all[0..<9]), Array(all[9..<18]), Array(all[18...])]
+        var rows = [Array(all[0..<9]), Array(all[9..<18]), Array(all[18...])]
+        for start in stride(from: 0, to: added.count, by: 9) {
+            rows.append(Array(added[start..<min(start + 9, added.count)]))
+        }
+        return rows
+    }
+
+    /// The name of roster entry `index` when a mod disc added it (nil for
+    /// Melee's own characters).
+    private static func addedName(_ index: Int) -> String? {
+        desktop_melee_roster_name(Int32(index)).map { String(cString: $0) }
+    }
+
+    /// The character's name: Melee's, or the mod disc's for an added fighter.
+    static func name(_ ckind: Int) -> String {
+        if let name = names[ckind] { return name }
+        return rosterIndex(ckind).flatMap(addedName) ?? "?"
+    }
+
+    /// The added fighter the open disc calls `name`, if it is on the roster.
+    static func added(named name: String) -> Int? {
+        for i in 0..<Int(desktop_melee_roster_count()) {
+            var ck: Int32 = 0, n: Int32 = 0
+            if desktop_melee_roster_entry(Int32(i), &ck, &n), addedName(i) == name { return Int(ck) }
+        }
+        return nil
     }
 
     /// How many costumes `ckind` has, or nil before the roster is loaded.
@@ -91,6 +127,9 @@ final class PlayerSettings: ObservableObject {
         var costume: Int
         var cpu: Bool
         var level: Int
+        /// An added fighter's name, which finds it again on another mod disc
+        /// (its character kind depends on the disc).
+        var added: String?
     }
 
     private static var defaults: UserDefaults { Settings.defaults }
@@ -108,11 +147,13 @@ final class PlayerSettings: ObservableObject {
             let key = "players.p\(i + 1)."
             let g = game[i]
             var ckind = d.object(forKey: key + "ckind") as? Int ?? Int(g.ckind)
-            if !Roster.playable.contains(ckind) { ckind = Int(g.ckind) }
+            // An added fighter is checked against the disc once the roster is loaded (validate).
+            if !Roster.playable.contains(ckind) && !Roster.added.contains(ckind) { ckind = Int(g.ckind) }
             return Player(ckind: ckind,
                           costume: max(0, d.object(forKey: key + "costume") as? Int ?? Int(g.costume)),
                           cpu: d.object(forKey: key + "cpu") as? Bool ?? (g.cpu != 0),
-                          level: max(1, min(9, d.object(forKey: key + "level") as? Int ?? Int(g.cpu_level))))
+                          level: max(1, min(9, d.object(forKey: key + "level") as? Int ?? Int(g.cpu_level))),
+                          added: Roster.added.contains(ckind) ? d.string(forKey: key + "added") : nil)
         }
         push()
     }
@@ -121,6 +162,7 @@ final class PlayerSettings: ObservableObject {
     func pick(_ fighter: Fighter) {
         let i = editing
         players[i].ckind = fighter.ckind
+        players[i].added = Roster.added.contains(fighter.ckind) ? fighter.name : nil
         commit()
         MenuSound.confirm.play()
         if let index = Roster.rosterIndex(fighter.ckind) {
@@ -159,9 +201,30 @@ final class PlayerSettings: ObservableObject {
         return other.ckind == players[player].ckind && other.costume == costume
     }
 
-    /// Re-checks costumes once the roster is loaded (counts are known then).
+    /// DESKTOP_MELEE_DUMP: `fighter` in `costume` for `player`, in a copy of
+    /// the settings that is neither saved nor sent to the game.
+    func preview(_ player: Int, _ fighter: Fighter, costume: Int, cpu: Bool) -> PlayerSettings {
+        let copy = PlayerSettings()
+        copy.players = players
+        copy.players[player] = Player(ckind: fighter.ckind, costume: costume, cpu: cpu,
+                                      level: players[player].level, added: fighter.name)
+        copy.editing = player
+        return copy
+    }
+
+    /// Re-checks costumes once the roster is loaded (counts are known then),
+    /// and an added fighter against the open disc: found again by name, or
+    /// Fox when the disc does not have it.
     func validate() {
         let before = players
+        for i in 0..<2 where GameAssets.shared.ready && Roster.added.contains(players[i].ckind) {
+            if let ckind = players[i].added.flatMap(Roster.added(named:)) {
+                players[i].ckind = ckind
+            } else {
+                players[i].ckind = Roster.fox
+                players[i].added = nil
+            }
+        }
         normalize()
         if players != before { commit() }
     }
@@ -197,6 +260,7 @@ final class PlayerSettings: ObservableObject {
             d.set(p.costume, forKey: key + "costume")
             d.set(p.cpu, forKey: key + "cpu")
             d.set(p.level, forKey: key + "level")
+            d.set(p.added, forKey: key + "added")
         }
         push()
     }
@@ -236,7 +300,7 @@ struct PlayersTab: View {
                        ? "Changes apply at the next match. Restart applies them now."
                        : "Changes apply when the match starts.",
                        size: 15, width: 330)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .onAppear {
             players.validate()
@@ -249,46 +313,67 @@ struct PlayersTab: View {
 
 // MARK: - Player card
 
+private extension Color {
+    init(cardRGB rgb: Int) {
+        self.init(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
+                  blue: Double(rgb & 255) / 255)
+    }
+}
+
+private struct CardFrame: Shape {
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        var path = Path()
+        path.addLines([CGPoint(x: 7, y: 0), CGPoint(x: w - 7, y: 0),
+                       CGPoint(x: w, y: 7), CGPoint(x: w, y: h - 7),
+                       CGPoint(x: w - 7, y: h), CGPoint(x: 7, y: h),
+                       CGPoint(x: 0, y: h - 7), CGPoint(x: 0, y: 7)])
+        path.closeSubpath()
+        return path
+    }
+}
+
 struct PlayerCard: View {
     let index: Int
     @ObservedObject var players: PlayerSettings
+    @ObservedObject private var assets = GameAssets.shared
 
     private var player: PlayerSettings.Player { players.players[index] }
-    private var color: Color { PlayerColor.of(index) }
     private var editing: Bool { players.editing == index }
-    private var name: String { Roster.names[player.ckind] ?? "?" }
+    private var light: Color { Color(cardRGB: index == 0 ? 0xff6556 : 0x639ffa) }
+    private var mid: Color { Color(cardRGB: index == 0 ? 0xca1922 : 0x1747c2) }
+    private var dark: Color { Color(cardRGB: index == 0 ? 0x58040c : 0x09154d) }
+    private let base = Color(cardRGB: 0x101018)
+    private let gold = Color(cardRGB: 0xffd924)
+
+    private var rim: LinearGradient {
+        let colors = editing ? [0xfffede, 0xffcf00, 0xfff882, 0xffa600, 0xfff38a]
+                             : [0xffffff, 0x828492, 0xdedfeb, 0x53545a]
+        return LinearGradient(colors: colors.map(Color.init(cardRGB:)),
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                MText("P\(index + 1)", size: 22)
-                    .foregroundStyle(color)
-                Spacer()
-                if editing {
-                    Image(systemName: "hand.point.up.left.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(color)
-                }
-            }
+        VStack(spacing: 0) {
+            header
+                .padding(.bottom, 2)
             portrait
-            MText(name, size: fittedSize(name, size: 19, width: 136))
-                .frame(height: 19)
-            CostumeRow(index: index, players: players)
-            ControllerToggle(index: index, players: players)
+            costumes
             levelRow
-                .opacity(player.cpu ? 1 : 0)
+                .opacity(player.cpu ? 1 : 0.45)
                 .disabled(!player.cpu)
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.06))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(editing ? color : Color.primary.opacity(0.08),
-                              lineWidth: editing ? 2 : 1)
-        )
+        .frame(width: 155)
+        .padding(.bottom, 2)
+        .padding(2)
+        .background(LinearGradient(stops: [.init(color: base, location: 0.7),
+                                           .init(color: Color(cardRGB: 0x292934), location: 1)],
+                                   startPoint: .top, endPoint: .bottom))
+        .clipShape(CardFrame())
+        .padding(2)
+        .background(CardFrame().fill(rim))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
         .contentShape(Rectangle())
         .onTapGesture { select() }
     }
@@ -299,46 +384,256 @@ struct PlayerCard: View {
         MenuSound.move.play()
     }
 
-    /// The portrait art ends in a hard cut on its right side (the select
-    /// screen hides it behind its frame), so it sits flush right.
+    private var header: some View {
+        HStack(spacing: 4) {
+            let label = "P\(index + 1)"
+            Group {
+                if let image = GameImages.cssArt(index == 0 ? DESKTOP_MELEE_CSS_P1 : DESKTOP_MELEE_CSS_P2) {
+                    Image(image, scale: 1, label: Text(label))
+                        .resizable()
+                        .blendMode(.screen)
+                } else {
+                    Text(label).font(.system(size: 15, weight: .heavy))
+                }
+            }
+            .frame(width: 37, height: 13)
+            HStack(spacing: 0) {
+                mode("Human", art: DESKTOP_MELEE_CSS_HMN, cpu: false)
+                mode("CPU", art: DESKTOP_MELEE_CSS_CPU, cpu: true)
+            }
+            .padding(2)
+            .background(base)
+            .shadow(color: .white.opacity(0.4), radius: 0, y: 1)
+            .transformEffect(CGAffineTransform(a: 1, b: 0, c: -0.16, d: 1, tx: 2, ty: 0))
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 31)
+        .background(LinearGradient(colors: [light, mid, dark], startPoint: .top, endPoint: .bottom))
+        .clipShape(CardFrame())
+        .compositingGroup()
+    }
+
+    private func mode(_ title: String, art: Int, cpu: Bool) -> some View {
+        let selected = player.cpu == cpu
+        return Button {
+            players.editing = index
+            players.setCPU(index, cpu)
+        } label: {
+            Group {
+                if let image = GameImages.cssArt(art) {
+                    Image(decorative: image, scale: 1).resizable().scaledToFit()
+                } else {
+                    Text(title).font(.system(size: 12, weight: .heavy))
+                }
+            }
+            .frame(width: 46, height: 18)
+            .opacity(selected ? 1 : 0.45)
+            .frame(width: 51, height: 21)
+            .background {
+                if selected {
+                    LinearGradient(colors: [light, dark], startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var portrait: some View {
-        ZStack(alignment: .trailing) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(LinearGradient(colors: [color.opacity(0.75), color.opacity(0.2)],
-                                     startPoint: .top, endPoint: .bottom))
-            if let image = Roster.portrait(ckind: player.ckind, costume: player.costume) {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fit)
-                    .padding(.top, 4)
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: 36))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .frame(maxWidth: .infinity)
+        let inset = RoundedRectangle(cornerRadius: 16)
+        return PlayerColor.of(index)
+            .frame(height: 203)
+            .overlay {
+                inset.fill(dark.opacity(0.24))
+                    .overlay(inset.strokeBorder(dark.opacity(0.65), lineWidth: 2))
+                    .padding(6)
+            }
+            .overlay {
+                if let image = Roster.portrait(ckind: player.ckind, costume: player.costume) {
+                    GeometryReader { window in
+                        let width = window.size.width
+                        let aspect = CGFloat(image.height) / CGFloat(image.width)
+                        Image(decorative: image, scale: 1)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: width, height: width * aspect)
+                    }
+                    .clipped()
+                } else {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 36))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            .overlay(alignment: .bottom) { nameStrip.padding(.bottom, 3) }
+            .overlay(alignment: .bottomLeading) {
+                if editing {
+                    Group {
+                        if let hand = GameImages.cssArt(DESKTOP_MELEE_CSS_HAND) {
+                            Image(decorative: hand, scale: 1).resizable()
+                        } else {
+                            Image(systemName: "hand.point.up.left.fill").font(.system(size: 16))
+                        }
+                    }
+                    .frame(width: 21, height: 28)
+                    .padding(6)
+                    .padding(.bottom, player.ckind == Roster.bowser ? 69 : 31)
+                    .accessibilityLabel("Editing")
+                }
+            }
+    }
+
+    private var nameStrip: some View {
+        let name = Roster.name(player.ckind)
+        return MText(name, size: fittedSize(name, size: 22, width: 128))
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .frame(minWidth: 110)
+            .frame(height: 22)
+            .background(Color.black)
+            .padding(3)
+            .background(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.55),
+                                                Color(white: 0.8)],
+                                       startPoint: .top, endPoint: .bottom))
+            .overlay(Rectangle().strokeBorder(base, lineWidth: 1))
+    }
+
+    private var costumes: some View {
+        let count = Roster.costumes(player.ckind) ?? 1
+        let spacing: CGFloat = count > 4 ? 3 : 5
+        let width = min(30, (149 - spacing * CGFloat(count - 1)) / CGFloat(count))
+        return HStack(spacing: spacing) {
+            ForEach(0..<count, id: \.self) { c in
+                costume(c, width: width, narrow: count > 6)
             }
         }
-        .frame(height: 124)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(height: 49)
+    }
+
+    // Weak keys let the measurements expire with the disc image cache.
+    private static let portraitInsets = NSMapTable<CGImage, NSNumber>.weakToStrongObjects()
+
+    private func leftInset(_ image: CGImage) -> CGFloat {
+        if let cached = Self.portraitInsets.object(forKey: image) {
+            return CGFloat(cached.doubleValue)
+        }
+        let w = image.width, h = image.height
+        guard let mask = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                                   bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
+                                   bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue),
+              let data = mask.data else { return 0 }
+        mask.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let alpha = data.assumingMemoryBound(to: UInt8.self)
+        let left = (0..<w).first { x in
+            (0..<h).contains { y in alpha[y * w + x] >= 128 }
+        } ?? 0
+        let inset = max(0, min(0.10, CGFloat(left) / CGFloat(w) - 0.04))
+        Self.portraitInsets.setObject(NSNumber(value: Double(inset)), forKey: image)
+        return inset
+    }
+
+    private func swatchPortrait(_ image: CGImage) -> some View {
+        let inset = leftInset(image)
+        return GeometryReader { window in
+            // Bowser and Donkey Kong have low chins. Limit vertical zoom at the plate.
+            let width = window.size.width / (1 - inset)
+            let limit = window.size.height * (player.ckind == Roster.bowser ? 1 : 1.1)
+            let height = min(width, limit) * CGFloat(image.height) / CGFloat(image.width)
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: width, height: height)
+                .offset(x: window.size.width - width)
+        }
+        .clipped()
+    }
+
+    private func narrowPortrait(_ image: CGImage) -> some View {
+        let inset = leftInset(image)
+        return GeometryReader { window in
+            let aspect = CGFloat(image.width) / CGFloat(image.height)
+            let width = max(window.size.width / (1 - inset), window.size.height * aspect)
+            // Bias the crop toward the face when the portrait has a wide left margin.
+            let overflow = width - window.size.width
+            Image(decorative: image, scale: 1)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: width, height: width / aspect)
+                .offset(x: -min(overflow, overflow / 2 + width * inset))
+        }
+    }
+
+    private func costume(_ c: Int, width: CGFloat, narrow: Bool) -> some View {
+        let selected = c == player.costume
+        let taken = players.costumeTaken(index, c)
+        let tile = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        return Button {
+            players.editing = index
+            if !selected { players.setCostume(index, c) }
+        } label: {
+            ZStack {
+                if let image = Roster.portrait(ckind: player.ckind, costume: c) {
+                    if narrow {
+                        narrowPortrait(image)
+                    } else {
+                        swatchPortrait(image)
+                    }
+                } else {
+                    Text("\(c + 1)").font(.system(size: 12, weight: .bold))
+                }
+                if taken {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                }
+            }
+            .frame(width: width, height: 37)
+            .clipShape(tile)
+            .background {
+                if selected {
+                    tile.fill(mid)
+                } else {
+                    tile.fill(LinearGradient(colors: [base, Color(cardRGB: 0x51515c)],
+                                             startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .overlay(tile.strokeBorder(selected ? .white : .gray, lineWidth: 1))
+            .overlay(tile.inset(by: -1).stroke(selected ? gold : .clear, lineWidth: 2))
+            .opacity(taken ? 0.35 : 1)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Costume \(c + 1)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(taken ? "P\(2 - index) wears this costume" : "Costume \(c + 1)")
     }
 
     private var levelRow: some View {
         HStack(spacing: 6) {
             MText("Level", size: 17)
-                .foregroundStyle(.secondary)
-            Spacer()
-            StepButton(symbol: "minus", enabled: player.level > 1) {
-                select()
-                players.setLevel(index, player.level - 1)
-            }
-            MText("\(player.level)", size: 19)
-                .frame(minWidth: 16)
-            StepButton(symbol: "plus", enabled: player.level < 9) {
-                select()
-                players.setLevel(index, player.level + 1)
-            }
+            levelButton("minus", enabled: player.level > 1, delta: -1)
+            MText("\(player.level)", size: 22)
+                .foregroundStyle(gold)
+                .frame(width: 16)
+            levelButton("plus", enabled: player.level < 9, delta: 1)
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: 29)
+        .background(LinearGradient(colors: [Color(cardRGB: 0x353543), base],
+                                   startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .top) { Color.white.opacity(0.25).frame(height: 1) }
+    }
+
+    private func levelButton(_ symbol: String, enabled: Bool, delta: Int) -> some View {
+        let tile = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        return StepButton(symbol: symbol, enabled: enabled) {
+            select()
+            players.setLevel(index, player.level + delta)
+        }
+        .background(tile.fill(LinearGradient(colors: [Color(cardRGB: 0x59596b), base],
+                                             startPoint: .top, endPoint: .bottom)))
+        .overlay(tile.strokeBorder(.white.opacity(enabled ? 0.6 : 0.2)).allowsHitTesting(false))
     }
 }
 
@@ -346,88 +641,6 @@ struct PlayerCard: View {
 func fittedSize(_ text: String, size: CGFloat, width: CGFloat) -> CGFloat {
     let w = MeleeFont.width(text, size: size)
     return w > width ? floor(size * width / w) : size
-}
-
-/// One small portrait per costume; the other player's costume of the same
-/// character is shown taken.
-struct CostumeRow: View {
-    let index: Int
-    @ObservedObject var players: PlayerSettings
-
-    var body: some View {
-        let player = players.players[index]
-        let count = Roster.costumes(player.ckind) ?? 1
-        HStack(spacing: 4) {
-            ForEach(0..<count, id: \.self) { c in
-                let selected = c == player.costume
-                let taken = players.costumeTaken(index, c)
-                Button {
-                    players.editing = index
-                    if !selected { players.setCostume(index, c) }
-                } label: {
-                    ZStack {
-                        if let image = Roster.portrait(ckind: player.ckind, costume: c) {
-                            Image(decorative: image, scale: 1)
-                                .resizable()
-                                .interpolation(.high)
-                                .aspectRatio(contentMode: .fill)
-                                .frame(width: 20, height: 26, alignment: .top)
-                        } else {
-                            Color.primary.opacity(0.1)
-                        }
-                        if taken {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .frame(width: 20, height: 26)
-                    .background(Color.primary.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(selected ? PlayerColor.of(index) : Color.clear,
-                                          lineWidth: 2)
-                    )
-                    .opacity(taken ? 0.35 : 1)
-                }
-                .buttonStyle(.plain)
-                .help(taken ? "P\(2 - index) wears this costume" : "Costume \(c + 1)")
-            }
-        }
-        .frame(height: 26)
-    }
-}
-
-/// Human or CPU, as a two-part switch in the player's color.
-struct ControllerToggle: View {
-    let index: Int
-    @ObservedObject var players: PlayerSettings
-
-    var body: some View {
-        let cpu = players.players[index].cpu
-        HStack(spacing: 0) {
-            part("Human", selected: !cpu) { players.setCPU(index, false) }
-            part("CPU", selected: cpu) { players.setCPU(index, true) }
-        }
-        .padding(2)
-        .background(Capsule().fill(Color.primary.opacity(0.08)))
-    }
-
-    private func part(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            players.editing = index
-            action()
-        } label: {
-            MText(title, size: 16)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(selected ? PlayerColor.of(index) : Color.clear))
-                .foregroundStyle(selected ? Color.white : Color.secondary)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
 }
 
 // MARK: - Character grid
@@ -447,7 +660,14 @@ struct CharacterGrid: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 90)
             }
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                // Roster.rows() gives Melee's fighters three rows, then the added ones.
+                if index == 3 {
+                    MText("Mod fighters", size: 15)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 6 - Self.spacing)
+                }
                 HStack(spacing: Self.spacing) {
                     ForEach(row) { fighter in
                         FighterTile(fighter: fighter, players: players)
@@ -495,9 +715,22 @@ struct FighterTile: View {
         }
     }
 
+    /// The top of an added fighter's first portrait, cut to the icon's shape.
+    private var portraitFace: CGImage? {
+        guard Roster.added.contains(fighter.ckind),
+              let portrait = GameImages.portrait(ckind: fighter.ckind, costume: 0) else { return nil }
+        let w = portrait.width
+        return portrait.cropping(to: CGRect(x: 0, y: 0, width: w, height: w * 56 / 64))
+    }
+
     @ViewBuilder private var icon: some View {
+        let iconImage = GameImages.icon(fighter.rosterIndex)
+        // An added fighter whose disc icon is another fighter's placeholder has none (assets.c):
+        // the top of its first portrait stands in, under a name strip like Melee's.
+        let face = iconImage == nil ? portraitFace : nil
+        let strip = fighter.isSheik ? "SHEIK" : face != nil ? fighter.name.uppercased() : nil
         ZStack(alignment: .bottom) {
-            if let image = GameImages.icon(fighter.rosterIndex) {
+            if let image = iconImage ?? face {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .interpolation(.high)
@@ -505,12 +738,12 @@ struct FighterTile: View {
             } else {
                 Color.primary.opacity(0.1)
             }
-            if fighter.isSheik {
-                // Zelda's face icon, its name strip relabeled.
+            if let strip {
+                // Zelda's face icon, its name strip relabeled for Sheik.
                 Rectangle()
                     .fill(Color.black)
                     .frame(height: height * 15 / 56)
-                MText("SHEIK", size: height * 0.32)
+                MText(strip, size: fittedSize(strip, size: height * 0.32, width: width * 0.9))
                     .foregroundStyle(.white)
                     .padding(.bottom, height * 0.01)
             }

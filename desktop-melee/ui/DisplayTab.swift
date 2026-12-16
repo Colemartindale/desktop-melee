@@ -198,7 +198,7 @@ struct DisplayTab: View {
                 .disabled(display.sizeLocked)
                 MParagraph(display.sizeLocked
                            ? "Set by DESKTOP_MELEE_SCALE in the environment."
-                           : "The screen edges are the blastzones: bigger fighters are KO'd sooner.",
+                           : "The blastzones sit just past the screen edges: bigger fighters are KO'd sooner.",
                            size: 15, width: 300)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -33,6 +33,24 @@ void desktop_melee_disc_check_free(DesktopMeleeDiscCheck* check);
 DesktopMeleeDiscState desktop_melee_disc_check_wait(
     const char* path, char* message, int message_size);
 
+/* The optional mod disc (docs/desktop-melee/akaneia-fighters.md, F1): a mod's
+ * disc the player built from their own 1.02 image with the mod's official
+ * patch. It is checked as strictly as the 1.02 disc, against the published
+ * size and hash of each supported release, and never replaces that check.
+ * Returns the release's name ("Akaneia 1.0.1", "ACE 2.0.1") when the image
+ * is exactly one, else NULL, and its SHA-1 (40 hex digits) in sha1 (41
+ * bytes, may be NULL).
+ * message says why, for the log. Blocks for the full-image hash. */
+const char* desktop_melee_mod_disc_verify(
+    const char* path, char* sha1, char* message, int message_size);
+/* The supported release with this SHA-1, else NULL: a remembered check. */
+const char* desktop_melee_mod_disc_release(const char* sha1);
+/* desktop_melee_mod_disc_verify on a background thread, for a UI: poll and free it with
+ * desktop_melee_disc_check_poll and _free. VERIFIED's message is the image's SHA-1 (pass it
+ * to desktop_melee_mod_disc_release); REJECTED is a file that is not a USA Melee image,
+ * MODIFIED one that matches no supported release, ERROR one that could not be read. */
+DesktopMeleeDiscCheck* desktop_melee_mod_disc_check_start(const char* path);
+
 #ifdef __cplusplus
 }
 #endif

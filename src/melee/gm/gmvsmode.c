@@ -15,6 +15,7 @@
 #include <melee/if/if_2FD9.h>
 #include <melee/lb/types.h>
 #include <melee/mn/types.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /* 1B13B8 */ static void onEnterDebugVs(GameModeState*);
 /* 1B14A0 */ static void onEnterCss(GameModeState*);
@@ -224,6 +225,25 @@ void onEnterDebugVs(GameModeState* state)
             start->players[i].ckind = selected ?
                 (CharacterKind) ((base + i) % CKind_Playable_Count) : kinds[i];
             start->players[i].slot_type = Gm_PKind_Cpu;
+        }
+    }
+    {
+        /* desktop-melee: DESKTOP_MELEE_AK_P1/P2 (development) put an Akaneia fighter in port
+         * 1 or 2, in the costume after a colon; the match's CPUs then play at level 9. */
+        bool ak_port = false;
+        for (i = 0; i < 2; i++) {
+            const int ck = desktop_melee_ak_dev_ckind((int) i);
+            if (ck >= 0) {
+                const int color = desktop_melee_ak_dev_color((int) i, ck);
+                start->players[i].ckind = (CharacterKind) ck;
+                if (color >= 0) {
+                    start->players[i].color = (u8) color;
+                }
+                ak_port = true;
+            }
+        }
+        for (i = 0; ak_port && i < Gm_Player_NumMax; i++) {
+            start->players[i].cpu_level = 9;
         }
     }
     /* MELEE_DEBUG_VS_STOCKS=<n>: a stock match instead of an untimed time

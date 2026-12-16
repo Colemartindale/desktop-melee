@@ -30,6 +30,7 @@
 #include <sysdolphin/baselib/mobj.h>
 #include <sysdolphin/baselib/tobj.h>
 #include <sysdolphin/baselib/wobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 extern ResultsData lbl_8046DBE8;
 
@@ -468,6 +469,11 @@ void fn_80177748(void)
         if (temp_r3->player_standings[i].pkind != Gm_PKind_NA) {
             ckind = temp_r3->player_standings[i].ckind;
             HSD_JObjClearFlagsAll(data->player_data[i].jobjs[0], JOBJ_HIDDEN);
+            /* desktop-melee: on an m-ex disc the emblem frame is the MxDt insignia. */
+            float ak_frame;
+            if (mu_ak_hud_results_emblem(ckind, &ak_frame)) {
+                inline0(data->player_data[i].jobjs[0], ak_frame);
+            } else
             inline0(data->player_data[i].jobjs[0], gm_80168B34(ckind, 0, 0));
             HSD_JObjClearFlagsAll(data->player_data[i].jobjs[4], JOBJ_HIDDEN);
             if (gm_WasMatchCanceled(temp_r3->outcome) != 0) {
@@ -1083,13 +1089,15 @@ static inline void fn_80178BB4_init_players(ResultsData* data,
                     match_end->is_teams == 0 && (s32) is_big_loser == 0)
                 {
                     ResultsData* d2 = &lbl_8046DBE8;
-                    int tex_id =
-                        (int) gm_80168B34((CharacterKind) ckind, cid, 0);
+                    /* desktop-melee: the disc's name textures follow its external ids, one name
+                     * per frame for an added character. */
+                    int tex_id = MU_AK_CKIND(ckind) ? mu_ak_mex_external(ckind) :
+                                 (int) gm_80168B34((CharacterKind) ckind, cid, 0);
                     HSD_TObj* tobj = d2->x30->u.dobj->next->mobj->tobj;
                     HSD_AObj* aobj = tobj->aobj;
                     HSD_TObjReqAnim(tobj, (f32) tex_id);
                     HSD_TObjAnim(d2->x30->u.dobj->next->mobj->tobj);
-                    if (tex_id < 0x19) {
+                    if (tex_id < 0x19 || MU_AK_CKIND(ckind)) { /* desktop-melee */
                         HSD_AObjSetCurrentFrame(aobj, 0.0f);
                         HSD_AObjSetEndFrame(aobj, 29.0f);
                     } else {
@@ -1101,6 +1109,10 @@ static inline void fn_80178BB4_init_players(ResultsData* data,
                     mn_8022F3D8(d2->x30, 1, TOBJ_MASK);
                 }
 
+                /* desktop-melee: an added character's portrait is its external id's frame. */
+                if (MU_AK_CKIND(ckind)) {
+                    fn_80174FD0(data->player_data[(*i)].jobjs[5], mu_ak_mex_external(ckind));
+                } else
                 fn_80174FD0(data->player_data[(*i)].jobjs[5],
                             (s32) gm_80168B34((CharacterKind) ckind, cid, 0));
 
@@ -1124,6 +1136,11 @@ static inline void fn_80178BB4_init_players(ResultsData* data,
                             .ckind,
                         match_end->player_standings[(*i)].ftkind,
                         match_end->player_standings[(*i)].x3_u.x0.x3_b0);
+                    /* desktop-melee: on an m-ex disc the stock icon frame follows the fighter
+                     * and costume ids (akaneia/common/mu_ak_hud.c). */
+                    mu_ak_hud_results_stock(match_end->player_standings[(*i)].ftkind,
+                                            match_end->player_standings[(*i)].x3_u.x0.x3_b0,
+                                            &taunt_frame);
                     HSD_JObj* taunt_jobj = data->player_data[(*i)].jobjs[7];
                     HSD_ForeachAnim(taunt_jobj, JOBJ_TYPE, ALL_TYPE_MASK,
                                     HSD_AObjSetRate, AOBJ_ARG_AF, 0.0);

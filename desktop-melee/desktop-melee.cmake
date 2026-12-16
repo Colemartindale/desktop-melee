@@ -16,6 +16,31 @@ target_include_directories(melee_game PRIVATE desktop-melee/src desktop-melee/ga
 target_sources(melee_game PRIVATE desktop-melee/game/gmdesktopmelee.c
         desktop-melee/game/desktop_melee_assets.c desktop-melee/game/desktop_melee_platforms.c)
 
+# The fighters an Akaneia disc adds, native (docs/desktop-melee/akaneia-fighters.md): the m-ex
+# data layer and the registry, then every fighter's own C under akaneia/<fighter>/ and
+# ace/<fighter>/. The registry lists each descriptor found ("const MuAkFighter mu_ak_<name> = ")
+# in a generated mu_ak_registry.inc, so a new fighter folder needs no edit of a shared file.
+file(GLOB DESKTOP_MELEE_AK_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop-melee/game/akaneia/*.c")
+file(GLOB_RECURSE DESKTOP_MELEE_AK_FIGHTERS CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop-melee/game/akaneia/*/*.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop-melee/game/ace/*/*.c")
+set(DESKTOP_MELEE_AK_REGISTRY "")
+foreach (_ak_source ${DESKTOP_MELEE_AK_FIGHTERS})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ak_source}")
+    file(STRINGS "${_ak_source}" _ak_lines REGEX "^const MuAkFighter mu_ak_[A-Za-z0-9_]+ = ")
+    foreach (_ak_line ${_ak_lines})
+        string(REGEX REPLACE "^const MuAkFighter (mu_ak_[A-Za-z0-9_]+) = .*$" "\\1" _ak_symbol
+                "${_ak_line}")
+        string(APPEND DESKTOP_MELEE_AK_REGISTRY "MU_AK_FIGHTER(${_ak_symbol})\n")
+    endforeach ()
+endforeach ()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/desktop_melee_ak/mu_ak_registry.inc"
+        CONTENT "${DESKTOP_MELEE_AK_REGISTRY}")
+target_sources(melee_game PRIVATE ${DESKTOP_MELEE_AK_SOURCES} ${DESKTOP_MELEE_AK_FIGHTERS})
+set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/desktop-melee/game/akaneia/mu_ak_fighters.c"
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_BINARY_DIR}/desktop_melee_ak")
+
 # One implementation of desktop-melee/src/platform.h per system
 # (docs/desktop-melee/porting.md). Windows and Linux are skeletons that run
 # the game in a normal window; the Linux one is plain SDL, so every other
@@ -118,6 +143,7 @@ if (DESKTOP_MELEE_MACOS)
             desktop-melee/ui/MenuBar.swift
             desktop-melee/ui/Panel.swift
             desktop-melee/ui/MatchTab.swift
+            desktop-melee/ui/ModDisc.swift
             desktop-melee/ui/PlayersTab.swift
             desktop-melee/ui/ControlsTab.swift
             desktop-melee/ui/DisplayTab.swift

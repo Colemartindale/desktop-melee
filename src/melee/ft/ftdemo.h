@@ -11,6 +11,8 @@
 /* 0BEC08 */ char* ftDemo_GetMotionFileString(int arg0, int arg1);
 /* 0BEC74 */ void ftDemo_SetFacingDirection(Fighter_GObj* gobj,
                                             float facing_dir);
-/* 3C1364 */ extern MotionState* ftData_UnkMotionStates0[Ft_Kind_Max];
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
+/* 3C1364 */ extern MotionState* ftData_UnkMotionStates0[FT_KIND_TABLE_MAX];
 
 #endif

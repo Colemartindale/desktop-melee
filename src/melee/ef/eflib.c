@@ -25,6 +25,7 @@
 #include <sysdolphin/baselib/psstructs.h>
 #include <sysdolphin/baselib/state.h>
 #include <stdlib.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 /* Cached once: getenv() scans the whole environment, and these guards sit
  * on per-draw / per-voice paths where that cost is not acceptable even
  * when the diagnostic is switched off. */
@@ -39,7 +40,7 @@ static int pc_dbg_ef_log(void)
 
 // externs
 
-extern EF_DAT_Entry efAsync_DatEntries[51];
+extern EF_DAT_Entry efAsync_DatEntries[EF_DAT_FILE_MAX + 1];
 
 // forward declarations to avoid sdata2 pollution
 void HSD_MtxGetScale(Mtx, Vec3*);
@@ -145,7 +146,7 @@ void efLib_Init(void)
 
     efLib_EffectCount = 0;
 
-    for (i = 0; i < 50; ++i) {
+    for (i = 0; i < EF_DAT_FILE_MAX; ++i) { /* desktop-melee: retail 50 */
         efAsync_DatEntries[i].data = NULL;
     }
 
@@ -155,11 +156,12 @@ void efLib_Init(void)
 
     gobj = GObj_Create(8U, 0xBU, 1U);
     GObj_SetupGXLink(gobj, efLib_render_callback, 7U, 2U);
-    HSD_GObj_SetupProc(gobj, efLib_particles_proc_main, 0xFU);
+    /* desktop-melee: m-ex runs both particle procs at priority 17; so does a mod disc. */
+    HSD_GObj_SetupProc(gobj, efLib_particles_proc_main, mu_mex_active() ? 17U : 0xFU);
 
     gobj = GObj_Create(8U, 0xCU, 1U);
     GObj_SetupGXLink(gobj, efLib_render_callback, 8U, 2U);
-    HSD_GObj_SetupProc(gobj, efLib_particles_proc_aux, 0xFU);
+    HSD_GObj_SetupProc(gobj, efLib_particles_proc_aux, mu_mex_active() ? 17U : 0xFU);
 
     HSD_JObjSetSPtclCallback(efLib_Cb_SPtcl);
     HSD_JObjSetDPtclCallback(efLib_Cb_DPtcl);
@@ -461,6 +463,11 @@ EF_Effect* efLib_Create(int gfx_id, HSD_GObj* parent_gobj)
         }
     }
 
+    /* desktop-melee: a model effect of an effect file that is not loaded (an Akaneia fighter
+     * borrowing a retail fighter's code asks for that fighter's effects): nothing is made. */
+    if (mu_mex_active() && mu_ak_effect_file_missing(gfx_id, parent_gobj)) {
+        return NULL;
+    }
     desc = &((EF_EffectDesc*) efAsync_DatEntries[gfx_id / 1000]
                  .data)[gfx_id % 1000];
 

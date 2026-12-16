@@ -37,6 +37,7 @@
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/tobj.h>
 #include <sysdolphin/baselib/wobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 extern ResultsData lbl_8046DBE8;
 
@@ -162,6 +163,8 @@ void fn_80179990(HSD_GObj* arg0, int arg1, int arg2)
         child_jobj = root == NULL ? NULL : root->child;
     }
 
+    /* desktop-melee: an added character's winner portrait on its head (akaneia/common). */
+    mu_ak_results_aim(cobj, arg2, lookup);
     if (HSD_CObjSetCurrent(cobj)) {
         if (lookup != 0) {
             fn_80179990_set_erase_color(match_end, arg2);
@@ -382,6 +385,7 @@ HSD_GObj* fn_8017A318(s32 arg0)
     HSD_CObj* cobj;
     u8 variant;
     s32 kind_data;
+    f32 const(*slot_off)[4]; /* desktop-melee */
     int vi;
 
     PAD_STACK(0xC);
@@ -418,6 +422,12 @@ HSD_GObj* fn_8017A318(s32 arg0)
 
     kind_data = lbl_8046E3AC.char_kind[arg0];
     kind = &gmResultCharacterScaleData[kind_data];
+    slot_off = gmResultCharacterData.slot_off[kind_data];
+    /* desktop-melee: an added character's camera row (akaneia/common/mu_ak_results.c). */
+    if (MU_AK_CKIND(kind_data)) {
+        kind = (CharScaleEntry const*) mu_ak_results_kind(kind_data);
+        slot_off = (f32 const(*)[4]) mu_ak_results_slot_off(kind_data);
+    }
     eye.y += kind->x0[4 + vi];
 
     vi = ((s32) variant <= 2) ? variant : 3;
@@ -435,11 +445,11 @@ HSD_GObj* fn_8017A318(s32 arg0)
             f32 x_off, y_off;
 
             interest.x = interest_x;
-            x_off = gmResultCharacterData.slot_off[kind_data][0][slot];
+            x_off = slot_off[0][slot];
             eye.x += x_off;
             interest.x += x_off;
 
-            eye.y = eye.y + (y_off = gmResultCharacterData.slot_off[kind_data][1][slot]);
+            eye.y = eye.y + (y_off = slot_off[1][slot]);
             interest.y += y_off;
         }
     }
@@ -498,7 +508,12 @@ Fighter_GObj* fn_8017A67C(CharacterKind kind, int arg1, int arg2)
             }
         }
 
-        Player_80036E20(kind, lbArchive_LoadArchive(gm_80160438(kind)), 0);
+        {
+            HSD_Archive* archive = lbArchive_LoadArchive(gm_80160438(kind));
+            /* desktop-melee: an added character's camera row is in its results file. */
+            mu_ak_results_cam_load(kind, archive);
+            Player_80036E20(kind, archive, 0);
+        }
         Player_SetPlayerCharacter(arg2, kind);
         Player_SetCostumeId(arg2, arg1);
         Player_SetPadPort(arg2, arg2);
@@ -533,14 +548,20 @@ Fighter_GObj* fn_8017A67C(CharacterKind kind, int arg1, int arg2)
                 if (override != 0) {
                     variant = override - 1;
                 }
+                /* desktop-melee: skip a pose an added character has no camera row for. */
+                if (MU_AK_CKIND(kind)) {
+                    variant = mu_ak_results_variant(kind, variant);
+                }
             }
 
             if (slot_type == 0) {
                 pos2 = *(Vec3*) &config->x80;
                 pos2.y = 100.0f * (f32) (arg2 + 1);
                 Player_80032A04(arg2, &pos2);
-                Player_SetScale(arg2,
-                                1.8f * gmResultCharacterData.scale[kind]);
+                /* desktop-melee: an added character's results scale is in MxDt. */
+                Player_SetScale(arg2, 1.8f * (MU_AK_CKIND(kind) ?
+                                                  mu_ak_results_scale(kind) :
+                                                  gmResultCharacterData.scale[kind]));
                 Player_80036F34(arg2, variant);
             } else {
                 int var_idx;
@@ -551,7 +572,9 @@ Fighter_GObj* fn_8017A67C(CharacterKind kind, int arg1, int arg2)
                 } else {
                     var_idx = 3;
                 }
-                scale = gmResultCharacterScaleData[kind].x20[var_idx];
+                /* desktop-melee: an added character's camera row. */
+                scale = MU_AK_CKIND(kind) ? mu_ak_results_kind(kind)[8 + var_idx] :
+                                            gmResultCharacterScaleData[kind].x20[var_idx];
                 Player_80036F34(arg2, variant);
                 Player_SetScale(
                     arg2,

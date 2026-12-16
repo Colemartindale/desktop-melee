@@ -57,7 +57,8 @@ change is tagged `desktop-melee` in a comment and listed in
 
 - Build: `CMakeLists.txt` (includes `desktop-melee/desktop-melee.cmake`), `.gitignore`,
   `cmake/MeleeToolchainCheck.cmake` and `tools/preflight.py` (doc path only).
-- Port code: `src/pc/main.c`, `src/pc/launcher.cpp`, `src/pc/vi.c`.
+- Port code: `src/pc/main.c`, `src/pc/launcher.cpp`, `src/pc/launcher_data.cpp`,
+  `src/pc/launcher_data.hpp`, `src/pc/vi.c`.
 - Repository: `.github/workflows/build.yml` (manual only, release job removed),
   `.github/ISSUE_TEMPLATE/`; `.github/RELEASE_NOTES.md` and
   `.github/workflows/pages.yml` removed; melee-pc's `README.md` is now
@@ -67,6 +68,7 @@ change is tagged `desktop-melee` in a comment and listed in
   `extern/aurora/lib/window.cpp`, `extern/aurora/lib/webgpu/gpu.cpp`,
   `extern/aurora/lib/webgpu/gpu.hpp`, `extern/aurora/lib/gx/gx.cpp`,
   `extern/aurora/lib/gx/gx.hpp`, `extern/aurora/lib/gx/pipeline.hpp`,
+  `extern/aurora/lib/gx/shader.cpp`,
   `extern/aurora/lib/gx/command_processor.cpp`,
   `extern/aurora/lib/gfx/recording.cpp`,
   `extern/aurora/lib/dolphin/gx/GXFrameBuffer.cpp`,
@@ -76,7 +78,30 @@ change is tagged `desktop-melee` in a comment and listed in
   `extern/aurora/include/aurora/rmlui.hpp`, `extern/aurora/lib/rmlui.cpp`,
   `extern/aurora/lib/rmlui.hpp`; and adds `extern/aurora/lib/rmlui_window.cpp`.
 - Game code (section 1, still not licensed; the hooks are small and marked):
-  `src/melee/cm/camera.c`, `src/melee/ft/fighter.c`,
+  `src/melee/cm/camera.c`, `src/melee/ft/fighter.c`, `src/melee/ft/forward.h`,
+  `src/melee/ft/ftanim.c`, `src/melee/ft/ftcolanim.c`, `src/melee/ft/ftdata.c`,
+  `src/melee/ft/ftdata.h`, `src/melee/ft/ftdemo.h`, `src/melee/ft/ftparts.c`,
+  `src/melee/ft/types.h`, `src/melee/ft/kinds/ftCommon/ftCo_AirCatch.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_AttackHi4.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_AttackLw4.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_AttackS4.c`,
+  `src/melee/ft/kinds/ftPeach/ftpeachfloat.c`, `src/melee/gm/gm_1A3F.c`,
+  `src/melee/lb/lbheap.c`, `src/melee/pl/player.c`, `src/melee/ef/types.h`,
+  `src/melee/ef/efasync.c`, `src/melee/ef/efasync.h`, `src/melee/ef/eflib.c`,
+  `src/melee/ef/efsync.c`, `src/melee/lb/lbaudio_ax.c`, `src/melee/ft/ft_0877.c`,
+  `src/melee/ft/ftafterimage.c`, `src/melee/ft/ftcpuattack.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_0A01.c`, `src/melee/ft/kinds/ftCommon/ftCo_09F7.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_ThrownKirby.c`, `src/melee/ft/kinds/ftKirby/ftkirby.c`,
+  `src/melee/it/kinds/itnesspkthundertrail.c`,
+  `src/melee/it/item.c`, `src/melee/it/it_26B1.c`, `src/melee/it/iteffect.c`,
+  `src/melee/gm/gm_1601.c`, `src/melee/gm/gm_1736.c`, `src/melee/gm/gm_17C0.c`,
+  `src/melee/gm/gm_180A.c`, `src/melee/gm/gm_181A.c`, `src/melee/gm/gmclassic.c`,
+  `src/melee/gm/gmhomerun.c`, `src/melee/gm/gmmultiman.c`, `src/melee/gm/gm_1798.c`,
+  `src/melee/gm/gmresult.c`, `src/melee/gm/gmresultplayer.c`,
+  `src/sysdolphin/baselib/particle.c`, `src/sysdolphin/baselib/generator.c`,
+  `src/sysdolphin/baselib/jobj.c`, `src/melee/ft/ft_0BF0.c`,
+  `src/melee/ft/kinds/ftCommon/ftCo_AppealS.c`, `src/melee/ft/kinds/ftCommon/ftCo_Catch.c` (the
+  Akaneia fighters, `desktop-melee/game/akaneia/`),
   `src/melee/ft/kinds/ftCommon/ftCo_Jump.c`,
   `src/melee/ft/kinds/ftCommon/ftCo_JumpAerial.c`,
   `src/melee/ft/kinds/ftCommon/ftCo_JumpAerialF1.c`, `src/melee/gm/forward.h`,
@@ -85,7 +110,8 @@ change is tagged `desktop-melee` in a comment and listed in
   `src/melee/gr/grdisplay.c`, `src/melee/gr/ground.c`, `src/melee/if/ifall.c`,
   `src/melee/if/ifnametag.c`, `src/melee/if/ifstatus.c`,
   `src/melee/if/ifstock.c`, `src/melee/if/iftime.c`, `src/melee/mp/mplib.c`,
-  `src/sysdolphin/baselib/displayfunc.c`.
+  `src/sysdolphin/baselib/displayfunc.c`, `src/sysdolphin/baselib/tobj.c`,
+  `src/sysdolphin/baselib/tobj.h`.
 
 ## 3. Third-party components
 
@@ -100,6 +126,10 @@ change is tagged `desktop-melee` in a comment and listed in
 - `desktop-melee/resources/icons/` — Phosphor Icons 2.1.1, MIT. See
   `desktop-melee/resources/icons/PHOSPHOR-LICENSE.txt`. All of them except
   `device.*` and `emblem.standin`, which are Desktop Melee's own (section 2).
+- `desktop-melee/game/akaneia/`: ported from Melee Unlocked (commit
+  6bd5b51516051761228e386d79a7589cb346fd0a), GPL-3.0-or-later, Copyright (C) 2026
+  Hero88go and the Melee Unlocked contributors (notice in the files; what came
+  from where is in `desktop-melee/game/akaneia/PORT_NOTES.md`).
 - Dawn, SDL3, nod, RmlUi and the other dependencies are fetched at build time
   under their own licenses.
 

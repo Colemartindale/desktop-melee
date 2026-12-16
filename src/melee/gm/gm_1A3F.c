@@ -25,6 +25,7 @@
 #include <sysdolphin/baselib/video.h>
 #ifdef TARGET_PC
 #include "pc/pc.h"
+#include "akaneia/akaneia.h"
 #endif
 
 struct routingInfo {
@@ -351,6 +352,7 @@ u8 runGameMode(u8 mode_kind)
     state_machine.routing.prev_state_id = 0;
     state_machine.routing.next_state_id = 0;
     lbDvd_80018F58(mode->preloaded);
+    desktop_melee_ak_boot(); /* desktop-melee: Akaneia's MxDt.dat, once, on a mod disc */
     if (mode->on_load != NULL) {
         mode->on_load();
     }

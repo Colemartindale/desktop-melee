@@ -6,6 +6,8 @@
 #include <sysdolphin/baselib/memory.h>
 #ifdef TARGET_PC
 #include "pc/region.h"
+
+#include "desktop_melee_game.h"
 #endif
 
 struct Heap {
@@ -295,6 +297,12 @@ void lbHeap_80015F3C(void)
     struct Heap* prev_heap;
     struct lbHeap_HeapDesc* desc;
     LbHeapKind kind;
+
+    /* desktop-melee: a mod disc's menu archives (Akaneia's IfAll.usd) exceed the retail Stay
+     * heap; Melee Unlocked gives it 2 MB more. The 1.02 disc keeps the retail size. */
+    if (desktop_melee_mod_disc() != NULL) {
+        lbHeap_803BA380[1].size = 0x4F8800 + 0x200000;
+    }
 
     HSD_GetNextArena(&lbHeap_80431FA0.arena_lo, &lbHeap_80431FA0.arena_hi);
     lbMemory_800154BC(&lbHeap_80431FA0.aram_lo, &lbHeap_80431FA0.aram_hi);

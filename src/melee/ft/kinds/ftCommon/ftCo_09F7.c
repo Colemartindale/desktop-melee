@@ -10,6 +10,7 @@
 #include <melee/ft/inlines.h>
 #include <melee/ft/types.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 struct _m2c_stack_ftCo_8009F834 {
     /* 0x00 */ char pad_0[0x7C];
@@ -276,6 +277,10 @@ void ftCo_8009F834(Fighter_GObj* gobj, int arg1, enum Fighter_Part part,
             return;
         }
         default:
+            /* desktop-melee: an effect of an Akaneia fighter's own effect file (5000 to 8999). */
+            if (mu_ak_effect_script(gobj, gfx_id, fp->parts[part].joint, &sp84)) {
+                return;
+            }
             OSReport("no effect from animlist %d\n", gfx_id);
             return;
         }

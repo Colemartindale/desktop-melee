@@ -12,6 +12,12 @@ void pc_prefs_save(void);
 /* The disc check (desktop-melee/src/disc_check.cpp). */
 #include "../../src/disc_check.h"
 
+/* The mod disc check's memory (desktop-melee/src/desktop_melee.c), the record the game
+ * reads at launch: the release remembered for this exact file (path, size and modification
+ * time), else NULL; and remembering a file that passed, with its SHA-1. */
+const char* desktop_melee_mod_disc_remembered(const char* path);
+void desktop_melee_mod_disc_remember(const char* path, const char* sha1);
+
 /* Hide or show the game overlay (desktop-melee/src/platform.h). Hidden while the
  * welcome window waits for a disc: nothing is drawn yet, and a full-screen
  * window there only gets in the way. */
@@ -51,6 +57,9 @@ bool desktop_melee_match_active(void);
  * DESKTOP_MELEE_BTN_* target (DESKTOP_MELEE_BTN_NONE unbinds it). Apply immediately. */
 void desktop_melee_set_tap_jump(int player, bool on);
 void desktop_melee_set_button_map(int player, int button, int target);
+/* Training (desktop-melee/src/desktop_melee.c): flash a human player white when they
+ * L-cancel an aerial's landing. Applies immediately. */
+void desktop_melee_set_lcancel_flash(bool on);
 /* What is plugged into controller port 0..3 ("" when nothing is). */
 const char* desktop_melee_port_device(int port);
 
@@ -77,9 +86,24 @@ void pc_prefs_set_ucf(bool on);
 int desktop_melee_roster_count(void);
 bool desktop_melee_roster_entry(int i, int* ckind, int* costumes);
 const uint8_t* desktop_melee_roster_icon(int i, int* w, int* h);
+/* The name of an entry a verified mod disc added (past Melee's 25), as the disc spells it; NULL
+ * for Melee's own characters. */
+const char* desktop_melee_roster_name(int i);
 const uint8_t* desktop_melee_portrait(int ckind, int costume, int* w, int* h);
 /* Costumes a character kind has; 0 until the roster is loaded. */
 int desktop_melee_costume_count(int ckind);
+/* Art from the select screen, read from the player's disc. RGBA8, or NULL if it is missing. */
+enum {
+    DESKTOP_MELEE_CSS_P1,     /* css_menu 114, 56x16 */
+    DESKTOP_MELEE_CSS_P2,     /* css_menu_tex78 0, 56x16 */
+    DESKTOP_MELEE_CSS_HMN,    /* css_menu 113, 72x28 */
+    DESKTOP_MELEE_CSS_CPU,    /* css_menu_tex75 0, 72x28 */
+    DESKTOP_MELEE_CSS_HAND,   /* css_hand_tex00 0, 72x96 */
+    DESKTOP_MELEE_CSS_SWEEP,  /* css_menu 098, 128x188 */
+    DESKTOP_MELEE_CSS_CORNER, /* css_menu 099, 128x200 */
+    DESKTOP_MELEE_CSS_ART_COUNT
+};
+const uint8_t* desktop_melee_css_art(int which, int* w, int* h);
 
 /* Melee's text font: character entries (Shift-JIS, atlas glyph, margins)
  * and the atlas glyphs' 32x32 coverage, one byte per pixel. */

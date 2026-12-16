@@ -14,6 +14,7 @@
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/psstructs.h>
 #include <sysdolphin/baselib/random.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 // Routes gfx_id to a specific spawn handler:
 //
@@ -50,6 +51,7 @@ void* efSync_Spawn(s32 gfx_id, HSD_GObj* gobj, ...)
     PAD_STACK(0x2C);
 
     ret_obj = NULL;
+    mu_ak_effect_asked = gfx_id; /* desktop-melee: for the log of a missing effect file */
     efLib_AnimCount = efLib_LoadKind = 0;
     va_start(vlist, gobj);
     if ((gfx_id == 0x479) && (efAsync_DatEntries[1].data == NULL)) {
@@ -70,6 +72,11 @@ void* efSync_Spawn(s32 gfx_id, HSD_GObj* gobj, ...)
         return efAlt_Spawn(gfx_id, gobj, vlist);
     }
     efLib_LoadKind = EF_LOADKIND_SYNC;
+    /* desktop-melee: 5000 to 8999, an effect of an Akaneia fighter's own effect file, placed the
+     * way that file says. No retail id is in this range. */
+    if (mu_mex_active() && gfx_id >= 5000 && gfx_id < 9000) {
+        ret_obj = mu_ak_effect_sync(gfx_id, gobj, vlist);
+    } else
     switch (gfx_id) {
     case 0x4BB:
         ret_obj = efLib_Create_Attach_Scale_FacingDir(

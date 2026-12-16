@@ -706,6 +706,8 @@ MELEE_EXPORT int main(int argc, char* argv[]) {
     desktop_melee_launcher_wait_end();
     if (launched != 1)
         return launched == 0 ? 0 : 1;
+    /* desktop-melee: DESKTOP_MELEE_MOD_DISC, a verified mod disc for the game's files. */
+    desktop_melee_mod_disc_open();
     pc_android_set_launcher_active(false);
 
     pc_menu_init(info.window);

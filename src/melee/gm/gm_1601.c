@@ -44,6 +44,7 @@
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/sislib.h>
 #include <sysdolphin/baselib/video.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 struct lbl_80473700_t {
     /* +0 */ char pad_0[0x114];
@@ -271,6 +272,13 @@ static const s16 lbl_803B7A00[] = {
 
 /* 166A8C */ static f32 fn_80166A8C(Vec3*, Vec3*);
 
+/* desktop-melee: Akaneia characters have disc names, but never a retail save-record index. */
+static const char* gm_mu_ak_name(u8 ckind)
+{
+    int ext = mu_ak_mex_external(ckind);
+    const char* name = ext >= 0 ? mu_mex_fighter_name(ext) : NULL;
+    return name != NULL ? name : "";
+}
 /// JP character names
 char* lbl_803D4D74[] = {
     "Ｃ．ファルコン",
@@ -698,6 +706,11 @@ u32 fn_80160400(CharacterKind ckind)
 {
     struct VictoryTheme* theme = ckind_victory_themes;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        /* An added character's victory theme, from MxDt (-1: none, as for an unknown kind). */
+        return (u32) mu_mex_fighter_victory_theme(mu_ak_mex_external(ckind));
+    }
     while (true) {
         if (theme->ckind == ckind) {
             return theme->theme_id;
@@ -720,6 +733,12 @@ char* gm_80160438(s32 ckind)
     struct ResultAnimEntry* entry = lbl_803D53A8;
     s32 id;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        /* An added character's results animation file, from MxDt. NULL (no file on the disc)
+         * leaves the results screen without that fighter, as for a kind with no entry. */
+        return (char*) mu_mex_fighter_result_file(mu_ak_mex_external(ckind));
+    }
     while (true) {
         id = entry->ckind;
         if (id == ckind || id == ChKind_None) {
@@ -735,6 +754,10 @@ char* gm_80160438(s32 ckind)
 
 s32 gm_80160474(CharacterKind ckind, GameModeKind mode)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P trophy record. */
+    if (MU_AK_CKIND(ckind)) {
+        return false;
+    }
     switch (mode) {
     case GM_CLASSIC_GOVER:
     case GM_CLASSIC:
@@ -751,6 +774,10 @@ char* gm_801604DC(CharacterKind ckind, GameModeKind mode)
 {
     int var_r3;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return NULL;
+    }
     switch (mode) {
     case GM_CLASSIC_GOVER:
     case GM_CLASSIC:
@@ -771,6 +798,10 @@ char* gm_80160564(CharacterKind ckind, GameModeKind mode)
 {
     int var_r3;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return NULL;
+    }
     switch (mode) {
     case GM_CLASSIC_GOVER:
     case GM_CLASSIC:
@@ -935,6 +966,10 @@ GXColor gm_80160968(u32 arg0)
 /// Get SJIS character name for a given CharacterKind
 const char* gm_80160980(u8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return gm_mu_ak_name(ckind);
+    }
     if (lbLang_IsSavedLanguageUS()) {
         return lbl_803D4FDC[ckind];
     } else {
@@ -944,6 +979,10 @@ const char* gm_80160980(u8 ckind)
 
 const char* fn_801609E0(u8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return gm_mu_ak_name(ckind);
+    }
     if (lbLang_IsSavedLanguageUS()) {
         if (lbl_803D50E4[ckind] != NULL) {
             return lbl_803D50E4[ckind];
@@ -963,6 +1002,10 @@ const char* gm_80160A60(int arg0)
 
     if (Player_GetPlayerSlotType(arg0) != Gm_PKind_NA) {
         ckind = Player_GetPlayerCharacter(arg0);
+        /* desktop-melee: an Akaneia character has no retail table row or record. */
+        if (MU_AK_CKIND(ckind)) {
+            return gm_mu_ak_name(ckind);
+        }
         if (ckind == CKind_Zelda || ckind == CKind_Seak) {
             if (Player_80036394(arg0) == Ft_Kind_Seak) {
                 if (lbLang_IsSavedLanguageUS()) {
@@ -1004,6 +1047,11 @@ void gm_80160B40(HSD_Text* text, u8 ckind, u8 arg2)
 
     gm_80160B40_init_text(text, &tmp_text);
     str = arg2 ? fn_801609E0(tmp_ckind) : gm_80160980(tmp_ckind);
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(tmp_ckind)) {
+        HSD_SisLib_803A6B98(tmp_text, 0.0F, 0.0F, str);
+        return; /* Unit scale until added-character layout data is available. */
+    }
     if (lbLang_IsSavedLanguageUS()) {
         bool tmp = arg2 && lbl_803D50E4[tmp_ckind] != NULL;
         var_f31 = tmp ? lbl_803B7784[tmp_ckind] : lbl_803B767C[tmp_ckind];
@@ -1028,6 +1076,13 @@ void gm_80160C90(HSD_Text* text, u8 fighter_id, u8 arg2)
     }
     str = arg2 ? fn_801609E0(tmp_ckind) : gm_80160980(tmp_ckind);
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(tmp_ckind)) {
+        HSD_SisLib_803A7548(
+            tmp_text, HSD_SisLib_803A6B98(tmp_text, 0.0F, 0.0F, str, false),
+            1.0F, 1.0F);
+        return;
+    }
     if (lbLang_IsSavedLanguageUS() != 0) {
         f32 temp;
         use_alt_name = false;
@@ -1072,6 +1127,12 @@ void fn_80160DE8(HSD_JObj* arg0, u8 arg1, s32 arg2, u8 arg3, f32 farg0,
     }
     str = arg3 ? fn_801609E0(tmp_ckind) : gm_80160980(tmp_ckind);
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(tmp_ckind)) {
+        HSD_SisLib_803A70A0(tmp_text, arg2, (char*) str);
+        HSD_SisLib_803A7548(tmp_text, arg2, farg0, farg1);
+        return;
+    }
     if (lbLang_IsSavedLanguageUS() != 0) {
         f32 temp;
         use_alt_name = false;
@@ -1104,6 +1165,10 @@ void fn_80160DE8(HSD_JObj* arg0, u8 arg1, s32 arg2, u8 arg3, f32 farg0,
 f32 fn_80160F58(u8 ckind)
 {
     f32 result;
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return 1.0F;
+    }
     if (lbLang_IsSavedLanguageUS()) {
         result = lbl_803D50E4[ckind] != NULL ? lbl_803B7784[ckind]
                                              : lbl_803B767C[ckind];
@@ -1385,10 +1450,18 @@ void fn_80162068(MatchEnd* match_end)
         if (pdata_i->pkind == 3) {
             continue;
         }
+        /* desktop-melee: an Akaneia character has no retail table row or record. */
+        if (MU_AK_CKIND(pdata_i->ckind)) {
+            continue;
+        }
         fd = GetPersistentFighterData(gm_CKindToSelKind(pdata_i->ckind));
         for (j = 0; j < PAD_MAX_CONTROLLERS; j++) {
             pdata_j = &match_end->player_standings[j];
             if (i == j || pdata_j->pkind == Gm_PKind_NA) {
+                continue;
+            }
+            /* desktop-melee: an Akaneia character has no retail table row or record. */
+            if (MU_AK_CKIND(pdata_j->ckind)) {
                 continue;
             }
             if (pdata_i->kills[j] +
@@ -1422,6 +1495,10 @@ void fn_80162170(MatchEnd* arg0)
             continue;
         }
         if (p->x4 == 0x78) {
+            continue;
+        }
+        /* desktop-melee: an Akaneia character has no retail table row or record. */
+        if (MU_AK_CKIND(p->ckind)) {
             continue;
         }
         {
@@ -1543,6 +1620,10 @@ void gm_80162574(u8 arg0, u8 arg1)
     u16* ptr;
     u32 val;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(arg0)) {
+        return;
+    }
     if (arg1 == 7) {
         return;
     }
@@ -1752,6 +1833,10 @@ bool fn_80162BFC(s8 ckind, int arg1)
 {
     int* temp_r3;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return false;
+    }
     temp_r3 = (int*) gmMainLib_8015D0C0(gm_CKindToSelKind((u8) ckind));
     if ((u32) *temp_r3 < (u32) arg1) {
         *temp_r3 = arg1;
@@ -1826,6 +1911,10 @@ s32 fn_80162DF8(u8 ckind, u32 arg1)
 {
     s32* temp_r3;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return 0;
+    }
     temp_r3 = gmMainLib_8015D1E8(gm_CKindToSelKind(ckind));
     if (*temp_r3 < arg1) {
         *temp_r3 = arg1;
@@ -1903,6 +1992,10 @@ bool fn_80162FF4(u8 ckind, u32 arg1)
 {
     s32* temp_r3;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return false;
+    }
     temp_r3 = gmMainLib_8015D310(gm_CKindToSelKind(ckind));
     if (*temp_r3 < arg1) {
         *temp_r3 = arg1;
@@ -2004,6 +2097,10 @@ bool gm_80163298(s8 c_kind, u16 arg1)
     u16* record;
     u16 score;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(c_kind)) {
+        return false;
+    }
     index = gm_CKindToSelKind(c_kind);
     record = gmMainLib_8015D7EC(index);
     score = arg1;
@@ -2326,6 +2423,10 @@ u8 gm_SelKindToCKind(u8 selkind)
 
 u8 gm_CKindToSelKind(u8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return SELKIND_COUNT; /* Sentinel, never a valid save-record index. */
+    }
     return ckind_to_selkind_map[ckind];
 }
 
@@ -2559,6 +2660,11 @@ int gm_801647F8(u8 arg0)
 /// Is a specific character unlocked?
 bool gm_IsCKindUnlocked(u8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        /* Locked, except under the development switch (akaneia/mu_ak_fighters.c). */
+        return mu_ak_ckind_selectable(ckind);
+    }
     if (pc_is_unlock_all_enabled()) {
         return true;
     }
@@ -2591,6 +2697,10 @@ void gm_UnlockCKind(CharacterKind ckind)
     u8 selkind;
     u8 unlock_idx;
 
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return;
+    }
     char_unlock_mask = gmMainLib_GetUnlockedCharactersBitmaskPtr();
     selkind = ckind_to_selkind_map[(u8) ckind];
 
@@ -2605,6 +2715,10 @@ void gm_UnlockCKind(CharacterKind ckind)
 /// Lock character?
 void gm_80164A0C(u8 ckind)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return;
+    }
     u16* unlockable_character_bitfield =
         gmMainLib_GetUnlockedCharactersBitmaskPtr();
     s32 selkind = ckind_to_selkind_map[ckind];
@@ -4113,6 +4227,13 @@ void fn_80168A6C(void* arg0, void* arg1, s32 idx)
 
 f32 gm_80168B34(CharacterKind ckind, int arg1, int arg2)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        /* The retail stock animation has no row for an added character: the frame of the
+         * disc's own icon animation (akaneia/common/mu_ak_hud.c), 0 when there is none. */
+        extern float mu_ak_hud_stock_frame(int ckind, int costume);
+        return mu_ak_hud_stock_frame(ckind, arg2);
+    }
     int base;
     if (ckind == CKind_GKoops) {
         return 58.0F;
@@ -4166,11 +4287,28 @@ float gm_80168BF8(int arg0)
 {
     CharacterKind ckind = Player_GetPlayerCharacter(arg0);
     u32 costume = Player_GetCostumeId(arg0);
+    float ak_frame;
+    /* desktop-melee: on an Akaneia disc every stock row carries the disc's own icon animation
+     * (akaneia/common/mu_ak_hud.c): its frame, not the retail one. */
+    if (mu_ak_hud_player_stock_frame(arg0, &ak_frame)) {
+        return ak_frame;
+    }
     return gm_80168B34(ckind, Player_80036394(arg0), costume);
 }
 
 void gm_80168C5C(u32 arg0)
 {
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(arg0)) {
+        /* An added character's name call, from MxDt (nothing when it has none). */
+        const int call = mu_mex_fighter_announcer(mu_ak_mex_external((int) arg0));
+        /* Bring-up evidence: an added character was picked on the select screen, or won. */
+        OSReport("[ak] name call: character kind %d, sound %d\n", (int) arg0, call);
+        if (call > 0) {
+            lbAudioAx_800243F4(call);
+        }
+        return;
+    }
     switch (arg0) {
     case 0:
         lbAudioAx_800243F4(0x7C830);
@@ -4399,6 +4537,10 @@ u8 gm_GetNumCostumesForCKind(u8 ckind)
         HSD_Randi(0);
         HSD_Randi(0);
         HSD_Randi(0);
+    }
+    /* desktop-melee: an Akaneia character has no retail table row or record. */
+    if (MU_AK_CKIND(ckind)) {
+        return (u8) mu_mex_costume_info(ckind, 0);   /* an added character's own costumes */
     }
     if (ckind >= ARRAY_SIZE(lbl_803D51A0)) {
         return 0;

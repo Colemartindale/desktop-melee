@@ -17,6 +17,7 @@
 
 #include "desktop_melee_game.h"
 #include "desktop_melee_assets.h"
+#include "akaneia/akaneia.h"
 
 #include <stdlib.h>
 
@@ -66,8 +67,9 @@ bool desktop_melee_game_paused(void) {
     return gm_GetDbPauseFlag(1) || gm_GetDbPauseFlag(2);
 }
 
-/* The match as the menu bar set it up: Final Destination (stretched to the
- * Dock in overlay mode), items off. */
+/* The match as the menu bar set it up: Final Destination stretched to the
+ * Dock (unseen, or drawn as the Dock Stage), or a stage floating over the
+ * desktop; items off. */
 static void onEnterVs(GameModeState* state) {
     StartMeleeData* start = gm_GetGameModeStateEnterData(state);
     DesktopMeleeMatchSetup setup;
@@ -75,7 +77,9 @@ static void onEnterVs(GameModeState* state) {
 
     desktop_melee_match_setup(&setup);
     gm_SetupRulesDefaults(&start->rules);
-    start->rules.stkind = St_Kind_Last;
+    start->rules.stkind = setup.stage != 0 && setup.stage != DESKTOP_MELEE_STAGE_DOCK ?
+                              (StKind)setup.stage :
+                              St_Kind_Last;
     start->rules.item_freq = -1;
     start->rules.sd_penalty = -1;
     start->rules.match_kind = MatchKind_Stock;
@@ -91,6 +95,26 @@ static void onEnterVs(GameModeState* state) {
         start->players[i].rumble_enabled = false;
     }
     for (i = 0; i < 2; i++) {
+        /* Development: DESKTOP_MELEE_AK_P1/_P2 pick an added fighter here too, as the menu bar
+         * would (desktop_melee.c). */
+        const int dev = desktop_melee_ak_dev_ckind((int)i);
+        if (dev >= 0) {
+            const int color = desktop_melee_ak_dev_color((int)i, dev);
+            setup.players[i].ckind = dev;
+            setup.players[i].costume = color >= 0 ? color : 0;
+        }
+        /* A fighter a mod disc adds plays only while that disc is open and the fighter is ported
+         * (a pick saved with another disc plays Fox), and only in a costume it has. */
+        if (setup.players[i].ckind < 0 || (setup.players[i].ckind >= CKind_Playable_Count &&
+                                              !mu_ak_ckind_selectable(setup.players[i].ckind)))
+        {
+            setup.players[i].ckind = CKind_Fox;
+        }
+        if (setup.players[i].costume < 0 ||
+            setup.players[i].costume >= gm_GetNumCostumesForCKind((u8)setup.players[i].ckind))
+        {
+            setup.players[i].costume = 0;
+        }
         start->players[i].ckind = (CharacterKind)setup.players[i].ckind;
         start->players[i].color = setup.players[i].costume;
         start->players[i].stocks = setup.stocks;

@@ -1994,6 +1994,10 @@ struct Fighter {
         /* fp+2340 */ union ftYoshi_MotionVars ys;
         /* fp+2340 */ union ftZelda_MotionVars zd;
     } mv;
+    /* desktop-melee: m-ex's animation owner (its build extends the fighter at 0x23EC): 1 while
+     * the fighter plays another fighter's animation (being thrown), 0 for its own. Set at each
+     * motion change (Fighter_ChangeMotionState) and read for Akaneia fighters only (ftanim.c). */
+    int mu_anim_owner;
 };
 ASSERT_SIZE(struct Fighter, 0x23EC);
 
@@ -2013,9 +2017,11 @@ struct DISC_STRUCT UnkFloat6_Camera {
 };
 DISC_ASSERT_SIZE(struct UnkFloat6_Camera, 0x18);
 
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
 typedef struct ftData_UnkModelStruct {
-    Fighter_ModelEvent model_events[Ft_Kind_Max];
-    HSD_JObj* (*getter[Ft_Kind_Max])(HSD_GObj*);
+    Fighter_ModelEvent model_events[FT_KIND_TABLE_MAX];
+    HSD_JObj* (*getter[FT_KIND_TABLE_MAX])(HSD_GObj*);
 } ftData_UnkModelStruct;
 
 /// View of Fighter_WaitAnimData.

@@ -10,6 +10,7 @@
 #include <melee/it/kinds/itdrmariopill.h>
 #include <melee/it/kinds/itfoxblaster.h>
 #include <melee/it/kinds/itnessbat.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 void ftCo_800BF034(Fighter_GObj* gobj)
 {
@@ -35,6 +36,8 @@ void ftCo_800BF034(Fighter_GObj* gobj)
     default:
         break;
     }
+    /* desktop-melee: m-ex OnIntroL, after the pose (an added fighter takes the default case). */
+    mu_ak_call(fp->kind, MU_AK_HOOK_INTRO_L, gobj);
 }
 
 void ftCo_800BF108(Fighter_GObj* gobj)
@@ -67,6 +70,8 @@ void ftCo_800BF108(Fighter_GObj* gobj)
     default:
         break;
     }
+    /* desktop-melee: m-ex OnIntroR, after the pose (an added fighter takes the default case). */
+    mu_ak_call(fp->kind, MU_AK_HOOK_INTRO_R, gobj);
 }
 
 bool ftCo_800BF228(Fighter_GObj* gobj)

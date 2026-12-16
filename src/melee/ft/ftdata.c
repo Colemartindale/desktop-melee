@@ -132,6 +132,7 @@
 #include <sysdolphin/baselib/gobj.h>
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/objalloc.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 typedef struct ft_8045993C_t {
     /* +0 */ u32 pad_x0;
@@ -140,9 +141,11 @@ typedef struct ft_8045993C_t {
     /* +6:1-2 */ u16 x6_b1_b2 : 2;
 } ft_8045993C_t;
 
-/* 4598B8 */ ftData* gFtDataList[Ft_Kind_Max];
+/* desktop-melee: per-kind tables sized FT_KIND_TABLE_MAX (ft/forward.h) for Akaneia's added
+ * fighters. */
+/* 4598B8 */ ftData* gFtDataList[FT_KIND_TABLE_MAX];
 /* 45993C */ ft_8045993C_t ft_8045993C[6];
-/* 45996C */ int ft_8045996C[Ft_Kind_Max];
+/* 45996C */ int ft_8045996C[FT_KIND_TABLE_MAX];
 
 /// @todo All one struct maybe?
 #ifdef MUST_MATCH
@@ -201,6 +204,7 @@ void ft_800852B0(void)
         unk0[i].data = NULL;
         pairs[i].data = NULL;
     }
+    desktop_melee_ak_reset_files(); /* desktop-melee: the same for the added kinds */
     ft_800852B0_Reset_ft_8045993C(list, new_var);
     ft_800852B0_Reset_ft_8045993C(list, 1);
     ft_800852B0_Reset_ft_8045993C(list, 2);
@@ -215,10 +219,14 @@ void ft_8008549C(void)
     for (i = 0; i < Ft_Kind_Max; i++) {
         ft_8045996C[i] = 0;
     }
+    /* desktop-melee: the added kinds' reference counts too. */
+    for (i = FT_KIND_AK_BASE; i < FT_KIND_TABLE_MAX; i++) {
+        ft_8045996C[i] = 0;
+    }
 }
 
 /* 3C0EC0 */ struct UnkCostumeList
-    CostumeListsForeachCharacter[Ft_Kind_Max] = {
+    CostumeListsForeachCharacter[FT_KIND_TABLE_MAX] = {
         { ftMr_CostumeList, ARRAY_SIZE(ftMr_CostumeList) },
         { ftFx_CostumeList, ARRAY_SIZE(ftFx_CostumeList) },
         { ftCa_CostumeList, ARRAY_SIZE(ftCa_CostumeList) },
@@ -254,7 +262,7 @@ void ft_8008549C(void)
         { ftSb_CostumeList, ARRAY_SIZE(ftSb_CostumeList) }
     };
 
-ftData_UnkCountStruct ftData_Table_Unk0[Ft_Kind_Max] = {
+ftData_UnkCountStruct ftData_Table_Unk0[FT_KIND_TABLE_MAX] = {
     { 0, 303 }, { 0, 327 }, { 0, 318 }, { 0, 337 }, { 0, 479 }, { 0, 316 },
     { 0, 314 }, { 0, 317 }, { 0, 326 }, { 0, 318 }, { 0, 321 }, { 0, 321 },
     { 0, 320 }, { 0, 313 }, { 0, 314 }, { 0, 327 }, { 0, 314 }, { 0, 312 },
@@ -263,7 +271,7 @@ ftData_UnkCountStruct ftData_Table_Unk0[Ft_Kind_Max] = {
     { 0, 295 }, { 0, 316 }, { 0, 296 },
 };
 
-Event ftData_Table_Unk1[Ft_Kind_Max] = {
+Event ftData_Table_Unk1[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -299,7 +307,7 @@ Event ftData_Table_Unk1[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_OnLoad[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnLoad[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnLoad, ftFx_Init_OnLoad, ftCa_Init_OnLoad, ftDk_Init_OnLoad,
     ftKb_Init_OnLoad, ftKp_Init_OnLoad, ftLk_Init_OnLoad, ftSk_Init_OnLoad,
     ftNs_Init_OnLoad, ftPe_Init_OnLoad, ftPp_Init_OnLoad, ftNn_Init_OnLoad,
@@ -311,7 +319,7 @@ HSD_GObjEvent ftData_OnLoad[Ft_Kind_Max] = {
     ftSb_Init_OnLoad,
 };
 
-HSD_GObjEvent ftData_OnDeath[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnDeath[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnDeath, ftFx_Init_OnDeath, ftCa_Init_OnDeath, ftDk_Init_OnDeath,
     ftKb_Init_OnDeath, ftKp_Init_OnDeath, ftLk_Init_OnDeath, ftSk_Init_OnDeath,
     ftNs_Init_OnDeath, ftPe_Init_OnDeath, ftPp_Init_OnDeath, ftNn_Init_OnDeath,
@@ -323,7 +331,7 @@ HSD_GObjEvent ftData_OnDeath[Ft_Kind_Max] = {
     ftSb_Init_OnDeath,
 };
 
-HSD_GObjEvent ftData_OnUserDataRemove[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnUserDataRemove[FT_KIND_TABLE_MAX] = {
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, ftPr_Init_OnUserDataRemove,
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -331,7 +339,7 @@ HSD_GObjEvent ftData_OnUserDataRemove[Ft_Kind_Max] = {
     NULL,
 };
 
-MotionState* ftData_CharacterStateTables[Ft_Kind_Max] = {
+MotionState* ftData_CharacterStateTables[FT_KIND_TABLE_MAX] = {
     ftMr_Init_MotionStateTable,
     ftFx_Init_MotionStateTable,
     ftCa_Init_MotionStateTable,
@@ -367,7 +375,7 @@ MotionState* ftData_CharacterStateTables[Ft_Kind_Max] = {
     ftSb_Init_MotionStateTable,
 };
 
-MotionState* ftData_UnkMotionStates0[Ft_Kind_Max] = {
+MotionState* ftData_UnkMotionStates0[FT_KIND_TABLE_MAX] = {
     ftMr_Init_UnkMotionStates0,
     NULL,
     NULL,
@@ -403,7 +411,7 @@ MotionState* ftData_UnkMotionStates0[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialS[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialS[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialS_Enter,
     ftFx_SpecialSStart_Enter,
     ftCa_SpecialS_Enter,
@@ -439,7 +447,7 @@ HSD_GObjEvent ftData_SpecialS[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialAirHi[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialAirHi[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialAirHi_Enter,
     ftFx_SpecialAirHiStart_Enter,
     ftCa_SpecialAirHi_Enter,
@@ -475,7 +483,7 @@ HSD_GObjEvent ftData_SpecialAirHi[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialAirLw[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialAirLw[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialAirLw_Enter,
     ftFx_SpecialAirLw_Enter,
     ftCa_SpecialAirLw_Enter,
@@ -511,7 +519,7 @@ HSD_GObjEvent ftData_SpecialAirLw[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialAirS[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialAirS[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialAirS_Enter,
     ftFx_SpecialAirSStart_Enter,
     ftCa_SpecialAirS_Enter,
@@ -547,7 +555,7 @@ HSD_GObjEvent ftData_SpecialAirS[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialAirN[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialAirN[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialAirN_Enter,
     ftFx_SpecialAirN_Enter,
     ftCa_SpecialAirN_Enter,
@@ -583,7 +591,7 @@ HSD_GObjEvent ftData_SpecialAirN[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialN[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialN[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialN_Enter,
     ftFx_SpecialN_Enter,
     ftCa_SpecialN_Enter,
@@ -619,7 +627,7 @@ HSD_GObjEvent ftData_SpecialN[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialLw[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialLw[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialLw_Enter,
     ftFx_SpecialLw_Enter,
     ftCa_SpecialLw_Enter,
@@ -655,7 +663,7 @@ HSD_GObjEvent ftData_SpecialLw[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_SpecialHi[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_SpecialHi[FT_KIND_TABLE_MAX] = {
     ftMr_SpecialHi_Enter,
     ftFx_SpecialHi_Enter,
     ftCa_SpecialHi_Enter,
@@ -691,7 +699,7 @@ HSD_GObjEvent ftData_SpecialHi[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_OnAbsorb[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnAbsorb[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -727,7 +735,7 @@ HSD_GObjEvent ftData_OnAbsorb[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_ItemEvent ftData_OnItemPickupExt[Ft_Kind_Max] = {
+Fighter_ItemEvent ftData_OnItemPickupExt[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemPickup,
     ftFx_Init_OnItemPickup,
     ftCa_Init_OnItemPickup,
@@ -763,7 +771,7 @@ Fighter_ItemEvent ftData_OnItemPickupExt[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_OnItemInvisible[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnItemInvisible[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemInvisible,
     ftFx_Init_OnItemInvisible,
     ftCa_Init_OnItemInvisible,
@@ -799,7 +807,7 @@ HSD_GObjEvent ftData_OnItemInvisible[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_OnItemVisible[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnItemVisible[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemVisible,
     ftFx_Init_OnItemVisible,
     ftCa_Init_OnItemVisible,
@@ -835,7 +843,7 @@ HSD_GObjEvent ftData_OnItemVisible[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_ItemEvent ftData_OnItemDropExt[Ft_Kind_Max] = {
+Fighter_ItemEvent ftData_OnItemDropExt[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemDrop,
     ftFx_Init_OnItemDrop,
     ftCa_Init_OnItemDrop,
@@ -871,7 +879,7 @@ Fighter_ItemEvent ftData_OnItemDropExt[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_ItemEvent ftData_OnItemPickup[Ft_Kind_Max] = {
+Fighter_ItemEvent ftData_OnItemPickup[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemPickup,
     ftFx_Init_OnItemPickup,
     ftCa_Init_OnItemPickup,
@@ -907,7 +915,7 @@ Fighter_ItemEvent ftData_OnItemPickup[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_ItemEvent ftData_OnItemDrop[Ft_Kind_Max] = {
+Fighter_ItemEvent ftData_OnItemDrop[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnItemDrop,
     ftFx_Init_OnItemDrop,
     ftCa_Init_OnItemDrop,
@@ -943,7 +951,7 @@ Fighter_ItemEvent ftData_OnItemDrop[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_UnkMotionStates1[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_UnkMotionStates1[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -979,7 +987,7 @@ HSD_GObjEvent ftData_UnkMotionStates1[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_UnkMotionStates2[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_UnkMotionStates2[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -1015,7 +1023,7 @@ HSD_GObjEvent ftData_UnkMotionStates2[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_OnKnockbackEnter[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnKnockbackEnter[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnKnockbackEnter,
     ftFx_Init_OnKnockbackEnter,
     NULL,
@@ -1051,7 +1059,7 @@ HSD_GObjEvent ftData_OnKnockbackEnter[Ft_Kind_Max] = {
     ftSb_Init_OnKnockbackEnter,
 };
 
-HSD_GObjEvent ftData_OnKnockbackExit[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_OnKnockbackExit[FT_KIND_TABLE_MAX] = {
     ftMr_Init_OnKnockbackExit,
     ftFx_Init_OnKnockbackExit,
     NULL,
@@ -1087,7 +1095,7 @@ HSD_GObjEvent ftData_OnKnockbackExit[Ft_Kind_Max] = {
     ftSb_Init_OnKnockbackExit,
 };
 
-HSD_GObjEvent ftData_UnkMotionStates3[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_UnkMotionStates3[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -1123,7 +1131,7 @@ HSD_GObjEvent ftData_UnkMotionStates3[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftData_UnkMotionStates4[Ft_Kind_Max] = {
+HSD_GObjEvent ftData_UnkMotionStates4[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -1159,7 +1167,7 @@ HSD_GObjEvent ftData_UnkMotionStates4[Ft_Kind_Max] = {
     NULL,
 };
 
-HSD_GObjEvent ftKindCalcIndiviParamTable[Ft_Kind_Max] = {
+HSD_GObjEvent ftKindCalcIndiviParamTable[FT_KIND_TABLE_MAX] = {
     ftMr_Init_LoadSpecialAttrs, ftFx_Init_LoadSpecialAttrs,
     ftCa_Init_LoadSpecialAttrs, ftDk_Init_LoadSpecialAttrs,
     ftKb_Init_LoadSpecialAttrs, ftKp_Init_LoadSpecialAttrs,
@@ -1185,7 +1193,7 @@ struct StringPair {
     char* b DAT_BIND(fighter_kind, _index);
 };
 
-struct StringPair ftData_803C1F40[Ft_Kind_Max] = {
+struct StringPair ftData_803C1F40[FT_KIND_TABLE_MAX] = {
     { ftMr_Init_DatFilename, ftMr_Init_DataName },
     { ftFx_Init_DatFilename, ftFx_Init_DataName },
     { ftCa_Init_DatFilename, ftCa_Init_DataName },
@@ -1221,7 +1229,7 @@ struct StringPair ftData_803C1F40[Ft_Kind_Max] = {
     { ftSb_Init_DatFilename, ftSb_Init_DataName },
 };
 
-Event ftData_UnkMotionStates5[Ft_Kind_Max] = {
+Event ftData_UnkMotionStates5[FT_KIND_TABLE_MAX] = {
     NULL, NULL, NULL, NULL, ftKb_Init_UnkMotionStates5,
     NULL, NULL, NULL, NULL, NULL,
     NULL, NULL, NULL, NULL, NULL,
@@ -1231,7 +1239,7 @@ Event ftData_UnkMotionStates5[Ft_Kind_Max] = {
     NULL, NULL, NULL,
 };
 
-Fighter_UnkMtxEvent ftData_UnkMtxFunc0[Ft_Kind_Max] = {
+Fighter_UnkMtxEvent ftData_UnkMtxFunc0[FT_KIND_TABLE_MAX] = {
     NULL,
     NULL,
     NULL,
@@ -1345,7 +1353,7 @@ ftData_UnkModelStruct ftData_UnkIntBoolFunc0 = {
 struct ftdata_ftData_UnkCallbackPairs0_t {
     HSD_GObjEvent x0;
     void (*x4)(Fighter_GObj*, int, float frame);
-} ftData_UnkCallbackPairs0[Ft_Kind_Max] = {
+} ftData_UnkCallbackPairs0[FT_KIND_TABLE_MAX] = {
     { NULL, NULL },
     { NULL, NULL },
     { NULL, NULL },
@@ -1354,7 +1362,7 @@ struct ftdata_ftData_UnkCallbackPairs0_t {
 };
 
 /// Costume and Joint Strings
-Fighter_CostumeStrings* ftData_803C2360[Ft_Kind_Max] = {
+Fighter_CostumeStrings* ftData_803C2360[FT_KIND_TABLE_MAX] = {
     ftMr_Init_CostumeStrings, ftFx_Init_CostumeStrings,
     ftCa_Init_CostumeStrings, ftDk_Init_CostumeStrings,
     ftKb_Init_CostumeStrings, ftKp_Init_CostumeStrings,
@@ -1375,7 +1383,7 @@ Fighter_CostumeStrings* ftData_803C2360[Ft_Kind_Max] = {
 
 };
 
-char* ftData_803C23E4[Ft_Kind_Max] = {
+char* ftData_803C23E4[FT_KIND_TABLE_MAX] = {
     ftMr_Init_AnimDatFilename, ftFx_Init_AnimDatFilename,
     ftCa_Init_AnimDatFilename, ftDk_Init_AnimDatFilename,
     ftKb_Init_AnimDatFilename, ftKp_Init_AnimDatFilename,
@@ -1396,7 +1404,7 @@ char* ftData_803C23E4[Ft_Kind_Max] = {
 };
 
 /// Demo Lookup Strings
-Fighter_DemoStrings* ftData_803C2468[Ft_Kind_Max] = {
+Fighter_DemoStrings* ftData_803C2468[FT_KIND_TABLE_MAX] = {
     &ftMr_Init_DemoMotionFilenames,
     &ftFx_Init_DemoMotionFilenames,
     &ftCa_Init_DemoMotionFilenames,
@@ -1432,7 +1440,7 @@ Fighter_DemoStrings* ftData_803C2468[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_MotionFileStringGetter ftData_803C24EC[Ft_Kind_Max] = {
+Fighter_MotionFileStringGetter ftData_803C24EC[FT_KIND_TABLE_MAX] = {
     ftMr_Init_GetMotionFileString,
     NULL,
     NULL,
@@ -1468,7 +1476,7 @@ Fighter_MotionFileStringGetter ftData_803C24EC[Ft_Kind_Max] = {
     NULL,
 };
 
-Fighter_UnkPtrEvent ftData_UnkDemoCallbacks0[Ft_Kind_Max] = {
+Fighter_UnkPtrEvent ftData_UnkDemoCallbacks0[FT_KIND_TABLE_MAX] = {
     ftMr_Init_UnkDemoCallbacks0,
     NULL,
     NULL,
@@ -1504,7 +1512,7 @@ Fighter_UnkPtrEvent ftData_UnkDemoCallbacks0[Ft_Kind_Max] = {
     NULL,
 };
 
-ftData_UnkCountStruct ftData_UnkIntPairs[Ft_Kind_Max] = {
+ftData_UnkCountStruct ftData_UnkIntPairs[FT_KIND_TABLE_MAX] = {
     { 0, 16 }, { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 18 }, { 0, 14 },
     { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 14 },
     { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 14 }, { 0, 16 },
@@ -1513,7 +1521,7 @@ ftData_UnkCountStruct ftData_UnkIntPairs[Ft_Kind_Max] = {
     { 0, 14 }, { 0, 15 }, { 0, 14 },
 };
 
-u8 ftData_UnkBytePerCharacter[Ft_Kind_Max] = {
+u8 ftData_UnkBytePerCharacter[FT_KIND_TABLE_MAX] = {
     1,  3,  4,  8, 5, 12, 6, 17, 10, 15, 14, 14, 7,  2,  9,  11, 13,
     18, 16, 17, 6, 1, 3,  7, -1, 19, 49, -1, -1, -1, -1, 12, -1,
 };

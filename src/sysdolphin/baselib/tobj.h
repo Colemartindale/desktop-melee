@@ -157,7 +157,9 @@ struct HSD_TObj {
      * carry the count the descriptor already has. 0 means "unknown". */
     u16 n_imagetbl;
     struct _HSD_Tlut** tluttbl;
-    u8 tlut_no;
+    /* desktop-melee: 16 bits, as Melee Unlocked has it. m-ex discs animate past 255 palettes
+     * (ACE 2.0.1's stock icons), and a byte sent those to another icon's palette. */
+    u16 tlut_no;
     Mtx mtx;
     GXTexCoordID coord;
     struct _HSD_TObjTev* tev;

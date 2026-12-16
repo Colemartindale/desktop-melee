@@ -47,6 +47,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     emblem.accessibilityDescription = "Desktop Melee"
                     self?.statusItem.button?.image = emblem
                 }
+                // A saved added fighter is checked against the open disc before any match.
+                self?.players.validate()
             }
         }
     }

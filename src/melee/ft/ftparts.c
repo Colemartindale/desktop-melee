@@ -23,6 +23,7 @@ static inline FighterPartsTable* get_parts_tbl(int kind) {
 #include <sysdolphin/baselib/perf.h>
 #include <sysdolphin/baselib/pobj.h>
 #include <sysdolphin/baselib/util.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /// .bss
 struct ft_jobj_scale_t {
@@ -549,7 +550,10 @@ void ftParts_800749CC(Fighter_GObj* gobj)
     Fighter* fp = GET_FIGHTER(gobj);
     int i;
 
-    ftParts_8007487C(&DP(struct ftData_x8, fp->ft_data->x8)->x0, &fp->x5AC, fp->costume_id,
+    /* desktop-melee: an m-ex costume reuses the parts tables of the retail costume it names
+     * (the costume itself on the 1.02 disc). */
+    ftParts_8007487C(&DP(struct ftData_x8, fp->ft_data->x8)->x0, &fp->x5AC,
+                     (u32) mu_mex_parts_costume(fp->kind, fp->costume_id),
                      &fp->dobj_list, &fp->x203C);
     for (i = 0; i < fp->x5AC.model_num; i++) {
         fp->x5F4_arr[i].prev = -1;

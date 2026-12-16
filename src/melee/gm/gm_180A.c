@@ -22,6 +22,7 @@
 #include <sysdolphin/baselib/jobj.h>
 #include <sysdolphin/baselib/mobj.h>
 #include <sysdolphin/baselib/tobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 struct lbl_80472E48_t {
     /* 0x00 */ u8 b76 : 2, b54 : 2, b32 : 2, b10 : 2;
@@ -154,7 +155,9 @@ void fn_80180C60(HSD_GObj* gobj)
         HSD_JObjReqAnimAll(jobj, 0.0f);
     } else if (lbl_80472E48.b10) {
         HSD_JObjSetFlagsAll(jobj, JOBJ_HIDDEN);
-    } else if (dist > lbl_80472E48.x14[gm_CKindToSelKind((u8) lbl_80472E48.unk_4)]) {
+    } else if (!MU_AK_CKIND(lbl_80472E48.unk_4) && /* desktop-melee: no record row */
+               dist > lbl_80472E48.x14[gm_CKindToSelKind((u8) lbl_80472E48.unk_4)])
+    {
         if (lbl_804D65D4 == 0) {
             lbAudioAx_800237A8(0x9C40, 0x7F, 0x40);
             lbAudioAx_800237A8(0x144, 0x7F, 0x40);
@@ -276,6 +279,11 @@ void fn_80181598(void)
              (HSD_PadCopyStatus[lbl_80472E48.x10].trigger & HSD_PAD_A)))
         {
             unk_4 = &lbl_80472E48.unk_4;
+            /* desktop-melee: an Akaneia character has no Home-Run record row: leave unsaved. */
+            if (MU_AK_CKIND(*unk_4)) {
+                gm_8016B328();
+                return;
+            }
             idx = gm_CKindToSelKind((u8) *unk_4);
             val = lbl_80472EC8[0];
             if (val > lbl_80472E48.x14[idx]) {

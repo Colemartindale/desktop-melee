@@ -360,6 +360,12 @@ const char* desktop_melee_platform_ui_choose_disc(const char* candidate) {
     return desktop_melee_welcome_choose_disc(candidate, SDL_getenv("DESKTOP_MELEE_WELCOME"));
 }
 
+/* settings.cfg's modDisc.path. TODO: a Mod disc control in the settings window's Match tab,
+ * as on macOS (docs/desktop-melee/ui-guide.md section 13). */
+const char* desktop_melee_platform_ui_mod_disc(void) {
+    return desktop_melee_settings()->mod_disc_path;
+}
+
 void desktop_melee_platform_ui_assets_ready(void) {
     desktop_melee_font_assets_ready(); /* the windows' text in Melee's font */
     desktop_melee_tray_assets_ready();
@@ -481,4 +487,10 @@ void desktop_melee_platform_write_png(
         SDL_Log("desktop-melee: dump: %s: %s", path, SDL_GetError());
     }
     SDL_DestroySurface(surface);
+}
+
+bool desktop_melee_platform_dock_shape(float* length, float* thickness) {
+    (void)length;
+    (void)thickness;
+    return false;
 }

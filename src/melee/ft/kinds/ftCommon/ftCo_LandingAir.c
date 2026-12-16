@@ -11,6 +11,24 @@
 #include <melee/ft/ftcommon.h>
 #include <melee/ft/types.h>
 
+#ifdef TARGET_PC
+#include "desktop_melee_game.h"
+#include <melee/ft/ftcolanim.h>
+#include <melee/pl/player.h>
+/* desktop-melee training: an L-cancel flashes a human player with the tech
+ * flash (ftCo_Passive's colanim). */
+#define DESKTOP_MELEE_LCANCELED(fp)                                            \
+    do {                                                                       \
+        if (desktop_melee_lcancel_flash() &&                                   \
+            Player_8003248C((fp)->player_idx, false) != Gm_PKind_Cpu)          \
+        {                                                                      \
+            ftCo_800BFFD0((fp), 120, 0);                                       \
+        }                                                                      \
+    } while (0)
+#else
+#define DESKTOP_MELEE_LCANCELED(fp)
+#endif
+
 void ftCo_LandingAir_EnterWithLag(Fighter_GObj* gobj)
 {
     u8 _[20] = { 0 };
@@ -47,6 +65,7 @@ void ftCo_LandingAir_EnterWithLag(Fighter_GObj* gobj)
                 int_lag = 1;
             }
             lag = int_lag;
+            DESKTOP_MELEE_LCANCELED(fp);
         }
     }
     if (msid != ftCo_MS_None) {

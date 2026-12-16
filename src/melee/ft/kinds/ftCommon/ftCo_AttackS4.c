@@ -38,6 +38,7 @@
 #include <melee/ft/kinds/ftPeach/ftpeachattacks4.h>
 #include <melee/ft/types.h>
 #include <melee/it/it_26B1.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 typedef enum cmd_var_idx {
     cmd_unk0_bool,
@@ -146,6 +147,10 @@ void decideFighter(HSD_GObj* gobj, float stick_x_sign, float stick_angle)
 {
     Fighter* fp = GET_FIGHTER(gobj);
     fp->facing_dir = stick_x_sign;
+    /* desktop-melee: m-ex onFSmash, an added fighter's own forward smash, else the common one. */
+    if (MU_AK_KIND(fp->kind) && mu_ak_call(fp->kind, MU_AK_HOOK_FSMASH, gobj)) {
+        return;
+    }
     switch (fp->kind) {
     case Ft_Kind_Ness:
         ftNs_AttackS4_Enter(gobj);

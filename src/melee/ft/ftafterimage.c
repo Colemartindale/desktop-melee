@@ -17,6 +17,7 @@
 #include <sysdolphin/baselib/cobj.h>
 #include <sysdolphin/baselib/debug.h>
 #include <sysdolphin/baselib/state.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 typedef struct AfterimageVtx {
     f32 x, y, z;
@@ -39,6 +40,13 @@ static inline itSword_UnkBytes* ftCo_800C2600_get_params(Fighter* fp)
             break;
         }
     } else {
+        /* desktop-melee: m-ex GetTrailData: an Akaneia fighter's own trail block; with no
+         * function the mod skips the draw. */
+        if (MU_AK_KIND(fp->kind)) {
+            struct SwordAttrs* (*get)(HSD_GObj*) =
+                (struct SwordAttrs* (*) (HSD_GObj*)) mu_ak_hook(fp->kind, MU_AK_HOOK_TRAILDATA);
+            return get != NULL ? (itSword_UnkBytes*) get(fp->gobj) : NULL;
+        }
         switch (fp->kind) {
         case Ft_Kind_Seak:
         case Ft_Kind_Ness:
@@ -410,6 +418,17 @@ void ftCo_800C2FD8(Fighter_GObj* gobj)
         }
         jobj = it_80285314(fp->item_gobj);
     } else {
+        /* desktop-melee: m-ex GetTrailData; with no function the mod records nothing. */
+        struct SwordAttrs* (*get)(HSD_GObj*) =
+            MU_AK_KIND(fp->kind)
+                ? (struct SwordAttrs* (*) (HSD_GObj*)) mu_ak_hook(fp->kind, MU_AK_HOOK_TRAILDATA)
+                : NULL;
+        if (MU_AK_KIND(fp->kind) && get == NULL) {
+            return;
+        }
+        if (get != NULL) {
+            attrs = get(gobj);
+        } else
         switch (fp->kind) {
         case Ft_Kind_Seak:
         case Ft_Kind_Ness:

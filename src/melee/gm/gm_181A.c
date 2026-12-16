@@ -26,6 +26,7 @@
 #include <sysdolphin/baselib/mobj.h>
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/tobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 /// Same row layout as #RegClearSpawnEntry, as it lies in GmKumite.dat.
 typedef struct DISC_STRUCT RegClearSpawnEntryDisc {
@@ -140,6 +141,10 @@ void gm_80181A44(int c_kind, int arg1, bool arg2)
 {
     RecordBlock* base = lbl_803D8D08;
 
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(c_kind)) {
+        return;
+    }
     switch (arg1) {
     case 0x21:
         base[0].icons[c_kind] = arg2;
@@ -166,6 +171,10 @@ void gm_80181AC8(int c_kind, int arg1, u16 arg2)
 {
     RecordBlock* base = lbl_803D8D08;
 
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(c_kind)) {
+        return;
+    }
     switch (arg1) {
     case 0x21:
         base[0].times[c_kind] = arg2;
@@ -192,6 +201,10 @@ void gm_80181B64(int c_kind, int arg1, s32 arg2)
 {
     RecordBlock* base = lbl_803D8D08;
 
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(c_kind)) {
+        return;
+    }
     switch (arg1) {
     case 0x21:
         base[0].scores[c_kind] = arg2;
@@ -681,6 +694,10 @@ void gm_80182578(void)
     blocks = lbl_803D8D08;
     mode = data->x8;
     idx = gm_80182578_GetIndexFromPointer(idx_ptr);
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(idx)) {
+        return;
+    }
     time_val = gm_80182578_GetRecordTime(blocks, idx, mode);
 
     score_val = gm_80182578_GetRecordScore(blocks, idx, mode);
@@ -905,6 +922,10 @@ void fn_80182B5C(void)
     u32 score;
     int mode = data->x8;
 
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(idx)) {
+        return;
+    }
     time = fn_80182B5C_GetTime(blocks, data);
     score = fn_80182B5C_GetScore(blocks, data);
 
@@ -956,6 +977,13 @@ UnkMultimanData* gm_80182DF0(int c_kind, int arg1)
     UnkMultimanData* result = &lbl_804D65E0;
     RecordBlock* base = lbl_803D8D08;
 
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(c_kind)) {
+        result->x0_0 = 0;
+        result->x2 = 0;
+        result->x4 = 0;
+        return result;
+    }
     switch (arg1) {
     case 33:
         result->x0_0 = base[0].icons[c_kind];

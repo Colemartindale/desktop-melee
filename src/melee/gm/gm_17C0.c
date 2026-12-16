@@ -31,6 +31,7 @@
 #include <sysdolphin/baselib/mobj.h>
 #include <sysdolphin/baselib/random.h>
 #include <sysdolphin/baselib/tobj.h>
+#include "akaneia/akaneia.h" /* desktop-melee */
 
 static struct lbl_804706C0_t {
     int x0;
@@ -392,6 +393,10 @@ void gm_8017CA38(DebugGameOverData* arg0, Unk1PData* arg1, gmm_x0_528_t* arg2,
 
 void gm_8017CBAC(UnkAdventureData* arg0, gmm_x0_528_t* arg1, u8 arg2)
 {
+    /* desktop-melee: an Akaneia character has no retail 1P record or mode data. */
+    if (MU_AK_CKIND(arg0->x0.x0.ckind)) {
+        return;
+    }
     s32 temp_r3_2;
     u8 temp_r31;
     u8* temp_r3;

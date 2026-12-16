@@ -194,7 +194,7 @@ static void TObjUpdateFunc(void* obj, enum_t type, HSD_ObjData* val)
                 len++;
             }
             if (n >= 0 && n < len) {
-                tobj->tlut_no = (u8) n;
+                tobj->tlut_no = (u16) n;
             }
         }
     } break;
@@ -315,7 +315,7 @@ static int TObjLoad(HSD_TObj* tobj, HSD_TObjDesc* td)
     tobj->lod = DP(HSD_TexLODDesc, td->lod);
     tobj->aobj = NULL;
     tobj->flags |= TEX_MTX_DIRTY;
-    tobj->tlut_no = (u8) -1;
+    tobj->tlut_no = (u16) -1; /* desktop-melee: u16 (tobj.h) */
     tobj->tev = HSD_TObjTevLoadDesc(DP(HSD_TObjTevDesc, td->tev));
 
     return 0;
@@ -1251,7 +1251,7 @@ void HSD_TObjSetup(HSD_TObj* tobj)
         case GX_TF_C14X2: {
             HSD_Tlut* tlut;
 
-            if (tobj->tlut_no != (u8) -1) {
+            if (tobj->tlut_no != (u16) -1) {
                 tlut = tobj->tluttbl[tobj->tlut_no];
             } else {
                 tlut = tobj->tlut;

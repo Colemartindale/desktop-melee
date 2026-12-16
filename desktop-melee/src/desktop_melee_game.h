@@ -10,6 +10,46 @@ bool desktop_melee_overlay_enabled(void);
 /* Desktop overlay: stage and background models are not drawn, so only the
  * fighters, effects and HUD appear over the desktop. */
 bool desktop_melee_hide_stage(void);
+/* Whether stage part `map_id` (a Ground's map_id) goes undrawn. On the Dock
+ * every part is hidden; on a stage picked in the Match tab only its
+ * background parts are, so the stage itself floats over the desktop. */
+bool desktop_melee_hide_ground(int map_id);
+/* Whether a drawn part's mesh is background too. Meshes are the part's DObjs
+ * counted depth first: a joint's own, then its children's, then the next
+ * joint's. */
+bool desktop_melee_background_mesh(int map_id, int mesh);
+/* A part has meshes to hide (desktop_melee_background_mesh), and how many
+ * meshes it has, for the log. */
+bool desktop_melee_part_has_background_meshes(int map_id);
+void desktop_melee_part_meshes(int map_id, int count);
+/* DESKTOP_MELEE_HIDE_MESHES is set. */
+bool desktop_melee_mesh_probe(void);
+
+/* The Dock Stage (Match tab): Final Destination built to the Dock's length
+ * and thickness at the bottom of the screen, wherever the Dock itself is.
+ * A DesktopMeleeMatchSetup.stage value next to the StKinds. */
+#define DESKTOP_MELEE_STAGE_DOCK 0x120
+/* The stretch the stage's collision got (x -> c + k x), so its model can be
+ * drawn the same way. */
+void desktop_melee_stage_stretched(float k, float c);
+/* Whether the stage's model is drawn with that stretch. Collision bound to
+ * the model then gets it from the model's matrix every frame. */
+bool desktop_melee_stage_model_stretched(void);
+/* Whether stage part `map_id`'s model is drawn stretched like its collision,
+ * and how. */
+bool desktop_melee_ground_stretch(int map_id, float* k, float* c);
+
+/* The mod release whose verified disc the game reads ("Akaneia 1.0.1",
+ * "ACE 2.0.1"), or NULL on the 1.02 disc (desktop_melee_mod_disc_open). Its
+ * added fighters' native code (desktop-melee/game/akaneia/) runs only when
+ * this is set. */
+const char* desktop_melee_mod_disc(void);
+
+/* Development only: the fighter file ("PlWf.dat") DESKTOP_MELEE_AK_P1 or _P2 (port 0 or 1)
+ * names for the debug VS match, NULL when unset or on the 1.02 disc. */
+const char* desktop_melee_ak_dev_port(int port);
+/* The costume DESKTOP_MELEE_AK_P<n>=<file>:<costume> names, -1 when none is given. */
+int desktop_melee_ak_dev_costume(int port);
 
 /* Fixed desktop camera, replacing Melee's zooming one in overlay mode. Fills
  * the eye and interest points (Melee units) and the vertical field of view
@@ -118,6 +158,7 @@ typedef struct DesktopMeleePlayerSetup {
 typedef struct DesktopMeleeMatchSetup {
     int stocks;       /* 1..99 */
     int time_seconds; /* 0 = no time limit */
+    int stage;        /* 0 = the Dock; else the StKind of a stage shown floating */
     DesktopMeleePlayerSetup players[2];
 } DesktopMeleeMatchSetup;
 
@@ -157,6 +198,9 @@ enum {
 /* Tap jump: stick up jumps (Melee's own behavior, on by default). Called
  * where a stick-up jump would start; false blocks it. */
 bool desktop_melee_tap_jump(int player);
+/* Training: whether a human player flashes white on an L-cancel (the Match
+ * tab; on by default). */
+bool desktop_melee_lcancel_flash(void);
 /* A human player's held buttons (HSD_PAD_* bits) after their button map.
  * Also says which analog triggers still shield: bit 0 the physical L, bit 1
  * the physical R (a trigger mapped to another button no longer does). */
@@ -171,13 +215,21 @@ void desktop_melee_asset_found(const char* tag, int index, const struct GcTextur
 
 /* The character select grid: 25 characters, Melee's order. */
 #define DESKTOP_MELEE_ROSTER_SIZE 25
-#define DESKTOP_MELEE_MAX_COSTUMES 6
+/* After them, the fighters a verified mod disc adds that have native code (at most 40,
+ * desktop-melee/game/akaneia/), in the disc's select grid order. */
+#define DESKTOP_MELEE_ROSTER_MAX (DESKTOP_MELEE_ROSTER_SIZE + 40)
+/* Portraits kept per character: retail ones have up to 6, added ones up to 9 so far. */
+#define DESKTOP_MELEE_MAX_COSTUMES 16
 /* Roster entry i: character kind, costume count and face icon. */
 void desktop_melee_asset_roster(int i, int ckind, int costumes, const struct GcTexture* icon);
+/* An added fighter's name, as its mod disc spells it (entries past the 25 only). */
+void desktop_melee_asset_roster_name(int i, const char* name);
 /* How many costumes a character kind has (every playable kind, Sheik too). */
 void desktop_melee_asset_costumes(int ckind, int costumes);
 /* A character's portrait for one costume. */
 void desktop_melee_asset_portrait(int ckind, int costume, const struct GcTexture* portrait);
+/* Select-screen art (DESKTOP_MELEE_CSS_*). The wrong size is dropped, not kept. */
+void desktop_melee_asset_css(int which, const struct GcTexture* tex);
 /* The roster and font are loaded: tells the menu bar app. */
 void desktop_melee_assets_ready(void);
 
